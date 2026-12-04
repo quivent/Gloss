@@ -1,0 +1,9 @@
+{
+  "name": "lectern",
+  "version": "0.1.0",
+  "description": "Read and follow the Markdown documents agents write, in a pane beside the chat",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Jay"
+  }
+}

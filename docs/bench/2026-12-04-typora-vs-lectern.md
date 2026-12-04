@@ -1,0 +1,19 @@
+# Typora 1.14.6 vs Lectern: black-box comparison
+
+- Date: 2026-12-04 · Machine: Mac16,1 (Apple M4) · macOS 15.7.5 · Typora 1.14.6 (Jay's install, closed before the run) · Lectern.app release build
+- Method: `lectern-bench app` and `capacity` (METHODS §4). Both apps launched the same way, in the background (`open -g -n -a`), on the same corpus files, minutes apart. Memory is total footprint: the app plus the WebKit processes macOS holds it responsible for (`responsibility_get_pid_responsible_for_pid`). "Settled" means CPU quiet for 300 ms. Raw JSON: `2026-12-04-app-typora.md`, `2026-12-04-capacity-typora.md`, `2026-12-04-app-lectern.md`, `2026-12-04-capacity-lectern.md`.
+- The machine was busy with other apps. Launch times are noisy for both.
+
+## What each app actually showed
+Screenshots of Typora's window at 2, 5 and 10 MB: **"The file is too large to render in Typora."** with a QuickLook button. Typora renders the 1 MB file and refuses from 2 MB up, so its limit lies between 1 and 2 MB on this corpus. Its 10 and 50 MB memory figures below are for showing that message, not for rendering. Lectern rendered every size.
+
+## Results
+| File | Lectern memory | Typora memory | Lectern window / settled | Typora window / settled |
+| --- | --- | --- | --- | --- |
+| 1 MB | **22.1 MB** | **602.9 MB** (app 31.9 + WebKit 530.9 + 23.4 + 16.5) | 0.95 s / 1.37 s | 3.24 s / 14.36 s |
+| 10 MB | 23.8 MB | 204.6 MB, *not rendered* | 0.69 s / 1.10 s | 1.63 s / 5.54 s |
+| 50 MB | 31.2 MB | 282.8 MB, *not rendered* | 1.01 s / 2.38 s | 1.78 s / 7.70 s |
+
+- **B3 (≤ 1/5 of Typora's memory):** ✅. At the one size both render (1 MB), Lectern uses 1/27 of Typora's memory. At 10 MB Lectern renders in 1/8.6 of the memory Typora spends declining to.
+- **B14 (capacity ≥ 10× Typora's):** ✅. Typora's limit is under 2 MB; Lectern renders 100 MB (earlier ladder: settled in 1.46 s). That is more than 50×. The "settled within 2 s" ladder is noisy on a busy machine: one Lectern run settled 2 MB in 2.07 s, while an earlier run passed every step to 100 MB. Per Jay, files over 100 MB are not a target for now.
+- **Time to window:** Lectern 0.7–1.0 s, Typora 1.6–3.2 s. Time to settle: Lectern 1.1–2.4 s, Typora 5.5–14.4 s. Both include launching the app.

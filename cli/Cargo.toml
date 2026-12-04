@@ -1,0 +1,17 @@
+[package]
+name = "lectern-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "lectern"
+path = "src/main.rs"
+
+[dependencies]
+lectern-core = { path = "../core" }
+serde_json = "1"
+notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
+libc = "0.2"
+
+[dev-dependencies]
+lectern-core = { path = "../core" }
