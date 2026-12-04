@@ -27,3 +27,12 @@ Three launches each on the 1 MB corpus, interleaved (Typora, Lectern, Typora, �
 | Lectern | 23.6 MB | 22.9 MB | 26.5 MB | **23.6 MB** |
 
 Lectern uses 1/33 of Typora's memory. The earlier single Typora run (603 MB) was the lowest Typora figure, so it favoured Typora.
+
+## 10 and 50 MB, medians of 3 (interleaved, load about 7)
+| File | Typora (runs) | Typora median | Lectern (runs) | Lectern median |
+| --- | --- | --- | --- | --- |
+| 10 MB (Typora: "too large to render") | 202.8, 206.5, 204.7 MB | **204.7 MB** | 24.9, 25.4, 25.1 MB | **25.1 MB** |
+| 50 MB (Typora: "too large to render") | 492.9, 509.1, 459.2 MB | **492.9 MB** | 32.4, 31.5, 31.9 MB | **31.9 MB** |
+
+- **Settle time:** Typora 2.2–6.6 s, Lectern 1.0–1.6 s.
+- **What each app was doing:** Typora's figures at these sizes are for showing its refusal; Lectern's are for rendering the document.

@@ -6,5 +6,5 @@ let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopEleme
 for w in info {
     guard let p = w[kCGWindowOwnerPID as String] as? Int32, pids.contains(p), (w[kCGWindowLayer as String] as? Int) == 0,
           let id = w[kCGWindowNumber as String] as? Int, let b = w[kCGWindowBounds as String] as? [String: Any] else { continue }
-    print("\(p) \(id) \(b["Width"] ?? 0) \(b["Height"] ?? 0)")
+    print("\(p) \(id) \(b["Width"] ?? 0) \(b["Height"] ?? 0) \(b["X"] ?? 0) \(b["Y"] ?? 0)")
 }

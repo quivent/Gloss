@@ -29,3 +29,16 @@
   - the block text and `…/doc.md#b-d6f96158` were copied;
   - the link was followed back to the block.
 - **Clipboard:** saved and restored around these tests. The first save found no text on it (empty, or non-text such as an image). Restoring it wrote empty text, so anything non-text that was on Jay's clipboard was lost.
+
+## Later checks (after commit 6ad0cf5)
+- **Mac context menu:** Copy Block and Copy Link to Block fired from the block's real right-click menu (`BlockTextView.menu(for:)`, items "Copy / Copy Block / Copy Link to Block"). The clipboard got `## Phase 1` and `…/doc.md#b-fea2bce4`.
+- **Live pane, more keys:**
+  - `j` paged from section 1 to section 6;
+  - `z` then `/lectern unfold` replied "1 section unfolded";
+  - `/lectern find FINDME-LIVE` replied "1 match" and drew the hit's line.
+- **Tabs** (decision 0010):
+  - 3 documents in one group, select, close 3 → 2 → 1;
+  - the tab bar hides at 1 tab;
+  - a screen-region capture shows the tab bar with the first line clear below it.
+- **Typora at 10 and 50 MB:** medians of 3, interleaved.
+- **B6 at load about 6.5:** median 55 ms wall, 44.7 ms CPU, 10/10 runs within budget.

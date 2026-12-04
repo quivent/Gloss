@@ -47,7 +47,9 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
     private var findWork: DispatchWorkItem?
     private var outline: OutlineSheet?
 
-    private let insets = NSEdgeInsets(top: 44, left: 0, bottom: 96, right: 0)
+    /// Top inset follows the window chrome: title bar, plus the tab bar when tabs show.
+    private var insets = NSEdgeInsets(top: 44, left: 0, bottom: 96, right: 0)
+    private var layoutObservation: NSKeyValueObservation?
 
     /// B6 timing of this window's open, by stage (ms).
     private(set) var openTimes: [(String, Double)] = []
@@ -99,7 +101,9 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
         window.title = url.lastPathComponent
         window.representedURL = url
         window.backgroundColor = Theme.background
-        window.tabbingMode = .disallowed
+        // Documents open as tabs of one reader window, as in Typora (Jay, 2026-12-04).
+        window.tabbingMode = .preferred
+        window.tabbingIdentifier = "lectern.reader"
         window.isReleasedWhenClosed = false
         // A reader has no Tab order to keep. Recomputing the key view loop for
         // every new row view forced a layout pass per row: 11.5% of the main
@@ -117,8 +121,12 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
         renderer = Renderer(textWidth: 880)
         super.init(window: window)
         window.delegate = self
+        layoutObservation = window.observe(\.contentLayoutRect, options: [.new]) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.adjustForChrome() }
+        }
         // Size and position are remembered per document; the first open is centred at 1000 × 760.
-        window.setFrameAutosaveName("Lectern " + url.resolvingSymlinksInPath().path)
+        // Tabs share one frame: the reader window's size and place are remembered once.
+        window.setFrameAutosaveName("Lectern Reader")
         buildViews()
         load()
     }
@@ -443,9 +451,31 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
         updateWindow()
     }
 
+    // MARK: tab bar
+
+    /// Keeps the first line clear of the title bar and, when shown, the tab bar.
+    private func adjustForChrome() {
+        guard let w = window, let cv = w.contentView else { return }
+        let chrome = max(28, cv.bounds.height - w.contentLayoutRect.height)
+        let top = chrome + 16
+        guard abs(insets.top - top) > 0.5 else { return }
+        let a = captureAnchor()
+        insets.top = top
+        scrollView.contentInsets = insets
+        findBar.frame.origin.y = root.bounds.height - chrome - 6 - findBar.frame.height
+        restore(a)
+        updateWindow()
+    }
+
     // MARK: folding
 
     func blockId(atRow row: Int) -> UInt32? { row >= 0 && row < infos.count ? infos[row].id : nil }
+
+    /// The text view of a visible row (test driver).
+    func textView(atRow row: Int) -> BlockTextView? {
+        guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) else { return nil }
+        return cell.firstSubview(of: BlockTextView.self)
+    }
 
     func isHeading(_ id: UInt32) -> Bool {
         guard let r = core.row(of: id) else { return false }
@@ -910,10 +940,20 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
         header.progress.fraction = fraction
     }
 
+    private var hasTabs: Bool { (window?.tabbedWindows?.count ?? 1) > 1 }
+
     private func setTitlebarAlpha(_ a: CGFloat) {
         guard let bar = window?.standardWindowButton(.closeButton)?.superview else { return }
-        if a == bar.alphaValue { return }
-        bar.animator().alphaValue = a
+        // With tabs, the tab bar (which lives in the title bar) stays visible.
+        let target = hasTabs ? 1 : a
+        if target == bar.alphaValue { return }
+        bar.animator().alphaValue = target
+    }
+
+    /// Called when this window's tab group gains or loses a tab.
+    func refreshChrome() {
+        setTitlebarAlpha(hasTabs ? 1 : (pointerNearTop ? 1 : 0))
+        adjustForChrome()
     }
 
     private func showHeader() {
@@ -1090,6 +1130,9 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
     }
 
     func windowWillClose(_ notification: Notification) {
+        // The tabs left behind may now be a single window: let them hide the bar again.
+        let others = window?.tabbedWindows?.filter { $0 !== window } ?? []
+        DispatchQueue.main.async { others.forEach { ($0.windowController as? ReaderController)?.refreshChrome() } }
         watcher?.stop()
         watcher = nil
         seenTimer?.invalidate()

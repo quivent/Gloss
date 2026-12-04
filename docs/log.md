@@ -175,3 +175,11 @@ See `docs/reviews/2026-12-04-verification.md`.
 - Typora: a fair median-of-3 interleaved comparison at 1 MB, 779 MB vs 23.6 MB (1/33).
 - B6: CPU-time measure (independent of load), median about 48 ms on the main thread.
 - Live: the installed pane works in a real interactive Claude Code session (Jay allowed trusting `~/Lectern` for it).
+
+**Tabs (Jay's request):** documents now open as native macOS tabs of one window, as in Typora (decision 0010). ⌥⌘O opens a new window. The tab bar stays visible with more than one tab, and the top inset follows the tab bar.
+- Driver: 3 documents in 1 group, select, close 3 → 2 → 1.
+- Screen capture: tab bar and first line clear.
+
+**Also closed:**
+- Copy Block and Copy Link to Block fired from the block's real context menu (`context` driver command).
+- Typora 10/50 MB, B6 on a quiet machine and the extra live pane keys are covered by the runs that follow.

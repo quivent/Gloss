@@ -49,6 +49,20 @@ final class DebugDriver {
         case "click-task": return clickTask(Int(arg) ?? 0)
         case "state": return reader?.debugState ?? "no reader"
         case "link": reader?.openLink(arg); return "followed \(arg)"
+        case "context":
+            // context <row> <item title>: builds the real right-click menu of the
+            // block at <row> (BlockTextView.menu(for:)) and fires the named item.
+            let a = arg.split(separator: " ", maxSplits: 1).map(String.init)
+            guard let r = reader, let w = r.window, a.count == 2, let row = Int(a[0]),
+                  let tv = r.textView(atRow: row) else { return "no visible block at that row" }
+            let p = tv.convert(NSPoint(x: 4, y: 4), to: nil)
+            guard let e = NSEvent.mouseEvent(with: .rightMouseDown, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                             windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1),
+                  let menu = tv.menu(for: e) else { return "no menu" }
+            let titles = menu.items.map(\.title).filter { !$0.isEmpty }
+            guard let item = menu.items.first(where: { $0.title == a[1] }), let action = item.action else { return "no item \(a[1]) in \(titles)" }
+            let sent = NSApp.sendAction(action, to: item.target, from: item)
+            return "menu \(titles) fired \(a[1]): \(sent)"
         case "copy-block", "copy-link":
             // The context menu's items, on the block at a row.
             guard let r = reader, let row = Int(arg), let id = r.blockId(atRow: row) else { return "no block" }
@@ -56,7 +70,36 @@ final class DebugDriver {
             item.tag = Int(id)
             if parts[0] == "copy-block" { r.copyBlock(item) } else { r.copyBlockLink(item) }
             return "copied"
-        case "windows": return NSApp.windows.compactMap { ($0.windowController as? ReaderController)?.url.lastPathComponent }.sorted().joined(separator: ",")
+        case "close": reader?.window?.performClose(nil); return "closed"
+        case "select":
+            // select <file name>: makes that document's tab the selected one.
+            guard let w = NSApp.windows.first(where: { ($0.windowController as? ReaderController)?.url.lastPathComponent == arg }) else { return "no tab \(arg)" }
+            w.tabGroup?.selectedWindow = w
+            return "selected \(arg)"
+        case "tabbar":
+            // Where AppKit put the tab bar, and whether anything hides it.
+            guard let w = reader?.window, let top = w.contentView?.superview else { return "no window" }
+            var found: [String] = []
+            func walk(_ v: NSView, _ depth: Int) {
+                let name = String(describing: Swift.type(of: v))
+                if (name.contains("Tab") && !name.contains("Table")) || name.contains("Titlebar") || name.contains("Button") {
+                    found.append("\(String(repeating: ".", count: depth))\(name) frame=\(Int(v.frame.minY)),\(Int(v.frame.height)) alpha=\(v.alphaValue) hidden=\(v.isHidden)")
+                }
+                v.subviews.forEach { walk($0, depth + 1) }
+            }
+            for v in top.subviews where String(describing: Swift.type(of: v)).contains("Titlebar") { walk(v, 0) }
+            return "window h=\(Int(w.frame.height)) layout h=\(Int(w.contentLayoutRect.height)) | " + found.prefix(12).joined(separator: " | ")
+        case "windows":
+            // Each reader window with its tab group: "a.md[tabs=3,key-tab=b.md]".
+            let readers = NSApp.windows.filter { $0.windowController is ReaderController }
+            let groups = Set(readers.map { w -> ObjectIdentifier in w.tabGroup.map { ObjectIdentifier($0) } ?? ObjectIdentifier(w) }).count
+            let names = readers.map { w -> String in
+                let n = (w.windowController as? ReaderController)?.url.lastPathComponent ?? "?"
+                return "\(n)[tabs=\(w.tabbedWindows?.count ?? 1)\(w.tabGroup?.selectedWindow === w ? ",selected" : "")]"
+            }.sorted()
+            let key = reader?.window
+            let bar = key?.standardWindowButton(.closeButton)?.superview
+            return "groups=\(groups) tabBarVisible=\(key?.tabGroup?.isTabBarVisible ?? false) titlebarAlpha=\(bar?.alphaValue ?? -1) " + names.joined(separator: " ")
         case "scroll-row": reader?.scroll(toRow: Int(arg) ?? 0); return "ok"
         case "top": reader?.scrollToTop(); return "ok"
         // Visible without taking keyboard focus (for the seen-after-1 s check), then back.

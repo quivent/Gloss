@@ -61,6 +61,7 @@ Status in v0.1 (2026-12-04): ✓ built and tested, ◐ partly, ✗ not yet. Each
 | F15 | Pane pages through the whole document | n/a | ✓ `j` / `k` page down / up | n/a |
 | F16 | Open at a position from outside (`lectern://`, `lectern open --anchor`, `/lectern app`) | ✓ | ✓ | ✓ |
 | F17 | Open a folder: its Markdown files, newest first | ✓ | n/a | n/a |
+| F18 | Several documents as tabs of one window, like Typora (⌥⌘O for a new window) | ✓ | n/a | n/a |
 
 ## 4. Interaction flows
 
@@ -75,6 +76,7 @@ Status in v0.1 (2026-12-04): ✓ built and tested, ◐ partly, ✗ not yet. Each
 8. If an agent presents a report while the terminal is too narrow for an unasked pane, the pane waits. A toast says `Report ready: <title> · /lectern to view`. Opening it yourself seats it at any width. `/lectern app` opens the document in Lectern.app.
 
 ### Lectern for Mac
+- Documents open as tabs of one window, like Typora; ⌥⌘O opens a separate window.
 - One window, one wide column (Jay, 2026-12-04: "wider by default, like Typora"). The text fills the window, with generous side padding, up to about 880 pt, and is centred beyond that. The default window is about 1000 × 760 pt. View › Column Width offers Wide (the default), Narrow (about 68 characters) and Full; ⌘0 cycles through them. The toolbar is hidden until the pointer reaches the top edge.
 - `⌘O` opens, `⌘F` searches, `⌘L` follows, `⌘]` / `⌘[` go to the next or previous change, `⌘⇧O` shows the outline as a sheet, `⌥⌘←` / `⌥⌘→` / `⌥⌘0` fold, unfold and unfold all (or option-click a heading), `⌘⇧K` marks all seen, `⌘0` cycles the column width, and `⌘D` toggles dark mode independently of the system.
 - Opening or dropping a folder lists its `.md` files, most recently changed first, with a filter.

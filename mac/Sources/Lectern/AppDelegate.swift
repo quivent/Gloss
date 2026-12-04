@@ -43,6 +43,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     private var folders: [FolderWindow] = []
+    /// Set by "Open in New Window…": the next document gets its own window.
+    private var openInNewWindow = false
+
+    @objc func openDocumentInNewWindow(_ sender: Any?) {
+        openInNewWindow = true
+        openDocument(sender)
+        openInNewWindow = false
+    }
 
     /// `lectern://open?path=<file>&anchor=<b-…|h:slug|i:row>`: opens a document at
     /// a position (the pane's `/lectern app`, `lectern open --app --anchor`).
@@ -94,10 +102,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 self?.readers = self?.readers.filter { $0.value !== c } ?? [:]
             }
             readers[key] = r
-            if let last = NSApp.windows.last(where: { $0.isVisible && $0 !== r.window }), let w = r.window {
-                w.setFrameTopLeftPoint(w.cascadeTopLeft(from: NSPoint(x: last.frame.minX, y: last.frame.maxY)))
+            // A new document becomes a tab of the front reader window, unless a
+            // new window was asked for (⌥⌘O) or there is none yet.
+            let host = (NSApp.keyWindow?.windowController as? ReaderController)?.window
+                ?? NSApp.orderedWindows.first(where: { $0.windowController is ReaderController && $0 !== r.window && $0.isVisible })
+            if !openInNewWindow, let host, let w = r.window, host !== w {
+                host.addTabbedWindow(w, ordered: .above)
+                w.makeKeyAndOrderFront(nil)
+                w.tabbedWindows?.forEach { ($0.windowController as? ReaderController)?.refreshChrome() }
+            } else {
+                r.showWindow(nil)
             }
-            r.showWindow(nil)
+            openInNewWindow = false
             r.window?.displayIfNeeded()
             let stages = r.openTimes.map { String(format: "%@=%.1f", $0.0, $0.1) }.joined(separator: " ")
             Debug.log(String(format: "open_ms=%.1f (to first drawn screen) %@", (CACurrentMediaTime() - openStart) * 1000, stages))
@@ -231,6 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         ])
         submenu("File", [
             item("Open…", #selector(openDocument(_:)), "o"),
+            item("Open in New Window…", #selector(openDocumentInNewWindow(_:)), "o", [.command, .option]),
             .separator(),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
         ])
