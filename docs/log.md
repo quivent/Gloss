@@ -168,3 +168,10 @@ Left to Jay, deliberately: the licence (the plugin directory wants one), git com
 - **Licence:** all rights reserved, no licence file. The plugin is not for directory submission for now.
 - **Plugin:** installed for Jay's user from the local marketplace (`lectern@lectern-local`, read from `~/Lectern/plugin`, enabled). A headless call to the installed `progress` tool returned the right result.
 - **Commit:** the current state is committed.
+
+## 2026-12-04 (close): verification and follow-ups after commit 312a10e
+See `docs/reviews/2026-12-04-verification.md`.
+- Mac: checkboxes take the first click in a background window (it used to be spent on bringing the window forward); the scroll measurement is clamped at the end of the document.
+- Typora: a fair median-of-3 interleaved comparison at 1 MB, 779 MB vs 23.6 MB (1/33).
+- B6: CPU-time measure (independent of load), median about 48 ms on the main thread.
+- Live: the installed pane works in a real interactive Claude Code session (Jay allowed trusting `~/Lectern` for it).

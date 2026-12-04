@@ -51,6 +51,8 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
 
     /// B6 timing of this window's open, by stage (ms).
     private(set) var openTimes: [(String, Double)] = []
+    /// CPU time the background thread spent opening the document in the core.
+    private(set) var coreCpuMs = 0.0
 
     convenience init(url: URL) throws {
         let t0 = CACurrentMediaTime()
@@ -66,10 +68,13 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
         var result: Result<CoreDoc, Error>?
         var coreMs = 0.0
         let done = DispatchSemaphore(value: 0)
+        var coreCpu = 0.0
         DispatchQueue.global(qos: .userInteractive).async {
             let s = CACurrentMediaTime()
+            let c = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
             result = Result { try CoreDoc(path: url.path) }
             coreMs = (CACurrentMediaTime() - s) * 1000
+            coreCpu = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - c) / 1e6
             done.signal()
         }
         let window = makeWindow(url: url)
@@ -77,6 +82,7 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
         done.wait()
         let r = try ReaderController(url: url, core: result!.get(), window: window)
         r.openTimes.insert(("core_open_bg", coreMs), at: 0)
+        r.coreCpuMs = coreCpu
         r.openTimes.insert(("window_create", windowMs), at: 1)
         return r
     }
@@ -438,6 +444,8 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
     }
 
     // MARK: folding
+
+    func blockId(atRow row: Int) -> UInt32? { row >= 0 && row < infos.count ? infos[row].id : nil }
 
     func isHeading(_ id: UInt32) -> Bool {
         guard let r = core.row(of: id) else { return false }
@@ -1164,8 +1172,9 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
                 let s = CACurrentMediaTime()
                 gaps.append((s - last) * 1000)
                 last = s
-                let y = self.clip.bounds.minY + pt
-                self.clip.scroll(to: NSPoint(x: self.clip.bounds.minX, y: y))
+                // Clamped as user scrolling is: never past the end of the document.
+                let want = NSRect(origin: NSPoint(x: self.clip.bounds.minX, y: self.clip.bounds.minY + pt), size: self.clip.bounds.size)
+                self.clip.scroll(to: self.clip.constrainBoundsRect(want).origin)
                 self.scrollView.reflectScrolledClipView(self.clip)
                 self.window?.displayIfNeeded()
                 work.append((CACurrentMediaTime() - s) * 1000)

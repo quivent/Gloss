@@ -59,23 +59,33 @@ final class BlockTextView: NSTextView {
     var blockId: UInt32 = 0
     weak var reader: ReaderController?
 
+    /// The task under a click, if the click is on a checkbox.
+    private func taskToken(at event: NSEvent) -> String? {
+        let p = convert(event.locationInWindow, from: nil)
+        guard let lm = layoutManager, let tc = textContainer, let ts = textStorage, ts.length > 0 else { return nil }
+        var frac: CGFloat = 0
+        let g = lm.glyphIndex(for: p, in: tc, fractionOfDistanceThroughGlyph: &frac)
+        let r = lm.boundingRect(forGlyphRange: NSRange(location: g, length: 1), in: tc)
+        guard r.insetBy(dx: -3, dy: -3).contains(p) else { return nil }
+        let ci = lm.characterIndexForGlyph(at: g)
+        return ci < ts.length ? ts.attribute(.lecternTask, at: ci, effectiveRange: nil) as? String : nil
+    }
+
+    /// A checkbox takes the first click even in a background window: ticking
+    /// a task should not first need a click to bring the window forward.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        if let e = event, taskToken(at: e) != nil { return true }
+        return super.acceptsFirstMouse(for: event)
+    }
+
     override func mouseDown(with event: NSEvent) {
         if event.modifierFlags.contains(.option), let r = reader, r.isHeading(blockId) {
             r.toggleFold(block: blockId)
             return
         }
-        let p = convert(event.locationInWindow, from: nil)
-        if let lm = layoutManager, let tc = textContainer, let ts = textStorage, ts.length > 0 {
-            var frac: CGFloat = 0
-            let g = lm.glyphIndex(for: p, in: tc, fractionOfDistanceThroughGlyph: &frac)
-            let r = lm.boundingRect(forGlyphRange: NSRange(location: g, length: 1), in: tc)
-            if r.insetBy(dx: -3, dy: -3).contains(p) {
-                let ci = lm.characterIndexForGlyph(at: g)
-                if ci < ts.length, let t = ts.attribute(.lecternTask, at: ci, effectiveRange: nil) as? String {
-                    reader?.toggleTask(block: blockId, token: t)
-                    return
-                }
-            }
+        if let t = taskToken(at: event) {
+            reader?.toggleTask(block: blockId, token: t)
+            return
         }
         super.mouseDown(with: event)
     }

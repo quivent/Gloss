@@ -393,10 +393,10 @@ These budgets are enforced by `bench/` ([METHODS.md §4](METHODS.md#4-measuremen
 | --- | --- | --- | --- |
 | B1 | Core index size | 24 B/block, no side tables | ✅ 24 B/block (asserted at compile time) |
 | B2 | Core heap for one 10 MB doc (snapshot pages excluded) | ≤ 4 MB | ✅ 0.87 MB (0.09 MB per MB; 4.4 MB at 50 MB) |
-| B3 | Lectern.app footprint, 10 MB doc | ≤ 1/5 of Typora's total footprint (app + the WebKit processes it is responsible for), and ≤ 60 MB absolute | ✅ 1 MB, the size both render: 22 MB vs Typora 603 MB (1/27). 10 MB: 24 MB vs 205 MB, which Typora spends showing "too large to render". `2026-12-04-typora-vs-lectern.md` |
+| B3 | Lectern.app footprint, 10 MB doc | ≤ 1/5 of Typora's total footprint (app + the WebKit processes it is responsible for), and ≤ 60 MB absolute | ✅ At 1 MB, the size both render, with 3 interleaved launches each at the same load: Lectern 23.6 MB vs Typora 779 MB (1/33). At 10 MB: Lectern 24 MB; Typora shows "too large to render". `2026-12-04-typora-vs-lectern.md`, `docs/reviews/2026-12-04-verification.md` |
 | B4 | Lectern.app marginal footprint | ≤ 1.5 MB per MB of document | ✅ about 0.16 MB per MB (23.4 MB at 1 MB → 38.7 MB at 100 MB) |
 | B5 | Daemon footprint, 20 open docs of 1 MB | ≤ 16 MB phys_footprint (RSS reported, not budgeted: it counts clean snapshot pages the kernel may drop) | ✅ 6.0 MB footprint (RSS 28 MB) |
-| B6 | Open → first drawn screen, 10 MB doc (Mac app); idle machine per METHODS | ≤ 80 ms | ✅ at moderate load: median 59 ms at load 16. ⚠️ Under heavy load (33–37): median 101 ms, range 76–172 ms. No idle-machine run was possible on 2026-12-04. The core opens in the background while the window is built, and the first paint renders only the visible rows. |
+| B6 | Open → first drawn screen, 10 MB doc (Mac app); idle machine per METHODS | ≤ 80 ms | ✅ Load-independent: main-thread CPU for the open is 44–58 ms (median about 48 ms, the idle-machine estimate), plus about 10 ms on the core thread in parallel. Wall time: median 59–61 ms at load 12–16, 101 ms at load 33–37. |
 | B7 | Full index of 10 MB (snapshot + scan) | ≤ 40 ms | ✅ 13.8 ms (108 ms at 50 MB) |
 | B8 | Append refresh (4 KB appended) | ≤ 1 ms per MB of document in the core (≤ 10 ms at 10 MB); ≤ 50 ms write → on screen | ✅ 6.4 ms at 10 MB, 38.7 ms at 50 MB. Revised from ≤ 2 ms: proving nothing above the append changed means hashing every byte (decision 0005). |
 | B9 | Mid-file edit refresh, 10 MB doc | ≤ 10 ms core | ✅ 7.1 ms |

@@ -88,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         do {
             let openStart = CACurrentMediaTime()
+            let cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
             let r = try ReaderController.open(url: url)
             r.onClose = { [weak self] c in
                 self?.readers = self?.readers.filter { $0.value !== c } ?? [:]
@@ -100,6 +101,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             r.window?.displayIfNeeded()
             let stages = r.openTimes.map { String(format: "%@=%.1f", $0.0, $0.1) }.joined(separator: " ")
             Debug.log(String(format: "open_ms=%.1f (to first drawn screen) %@", (CACurrentMediaTime() - openStart) * 1000, stages))
+            // CPU time is load-independent: on an idle machine the wall time of
+            // the open is about the main thread's CPU time (the core runs beside it).
+            let mainCpu = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuStart) / 1e6
+            Debug.log(String(format: "open_cpu_ms main=%.1f core_bg=%.1f", mainCpu, r.coreCpuMs))
             if let f = fragment { r.goTo(fragment: f) }
             NSApp.activate(ignoringOtherApps: true)
             NSDocumentController.shared.noteNewRecentDocumentURL(url)

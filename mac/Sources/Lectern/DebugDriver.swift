@@ -49,6 +49,13 @@ final class DebugDriver {
         case "click-task": return clickTask(Int(arg) ?? 0)
         case "state": return reader?.debugState ?? "no reader"
         case "link": reader?.openLink(arg); return "followed \(arg)"
+        case "copy-block", "copy-link":
+            // The context menu's items, on the block at a row.
+            guard let r = reader, let row = Int(arg), let id = r.blockId(atRow: row) else { return "no block" }
+            let item = NSMenuItem()
+            item.tag = Int(id)
+            if parts[0] == "copy-block" { r.copyBlock(item) } else { r.copyBlockLink(item) }
+            return "copied"
         case "windows": return NSApp.windows.compactMap { ($0.windowController as? ReaderController)?.url.lastPathComponent }.sorted().joined(separator: ",")
         case "scroll-row": reader?.scroll(toRow: Int(arg) ?? 0); return "ok"
         case "top": reader?.scrollToTop(); return "ok"
@@ -196,7 +203,8 @@ final class DebugDriver {
                 w.sendEvent(e)
             }
         }
-        return "clicked task \(n) at \(Int(p.x)),\(Int(p.y))"
+        let hit = w.contentView?.superview?.hitTest(p) ?? w.contentView?.hitTest(p)
+        return "clicked task \(n) at \(Int(p.x)),\(Int(p.y)) hit=\(hit.map { String(describing: Swift.type(of: $0)) } ?? "nil")"
     }
 }
 

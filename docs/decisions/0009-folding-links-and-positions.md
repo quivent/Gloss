@@ -34,6 +34,9 @@ Each needed a choice of where the logic lives.
 | `lectern://` | URL opened the second document in the running instance | plugin test: `/lectern app` passes `--anchor` | — |
 | Folders | `docs/` listed 16 files, `log.md` first | n/a | — |
 
-**Limits of this verification:**
-- The pane's drawing and presses were exercised with Claude Code's own plugin test kit (`claude plugin test`), not in a live interactive session; the kit runs the real hooks module against the engine's element tables.
-- Copy Block in the Mac app was not driven, on purpose.
+**Live check:** besides the plugin test kit, the installed pane was driven in a real interactive Claude Code session through a pseudo-terminal (`docs/reviews/2026-12-04-verification.md`). It showed the frame, header, document, footer keys and the Find view; Jay allowed trusting `~/Lectern` for it.
+- `z` drew "blocks folded".
+- `q` put `> # Live pane check` and `> (Live pane check#b-20bf8fd0)` into the prompt.
+- `c` put `# Live pane check` on the clipboard ("block copied").
+
+**Mac copy actions:** Copy Block put `# Smoke` on the clipboard; Copy Link to Block produced `…/doc.md#b-d6f96158`, and following it went back to the block. The clipboard was saved and restored around each test.
