@@ -6,7 +6,7 @@ fn main() {
     std::fs::copy(&src, &copy).unwrap();
     let mut text = std::fs::read_to_string(&copy).unwrap();
     let t = Instant::now();
-    let (s, _) = lectern_core::mmap::load(&copy).unwrap();
+    let (s, _) = gloss_core::mmap::load(&copy).unwrap();
     println!("load(clone+map) {:.2} ms mapped={}", t.elapsed().as_secs_f64()*1e3, s.is_mapped());
     let t = Instant::now();
     let h = xxhash_rust::xxh3::xxh3_64(&s);

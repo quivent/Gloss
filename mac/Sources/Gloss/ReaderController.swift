@@ -103,7 +103,7 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
         window.backgroundColor = Theme.background
         // Documents open as tabs of one reader window, as in Typora (Jay, 2026-12-04).
         window.tabbingMode = .preferred
-        window.tabbingIdentifier = "lectern.reader"
+        window.tabbingIdentifier = "gloss.reader"
         window.isReleasedWhenClosed = false
         // A reader has no Tab order to keep. Recomputing the key view loop for
         // every new row view forced a layout pass per row: 11.5% of the main
@@ -126,7 +126,7 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
         }
         // Size and position are remembered per document; the first open is centred at 1000 × 760.
         // Tabs share one frame: the reader window's size and place are remembered once.
-        window.setFrameAutosaveName("Lectern Reader")
+        window.setFrameAutosaveName("Gloss Reader")
         buildViews()
         load()
     }
@@ -450,6 +450,11 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
         restore(a)
         updateWindow()
     }
+
+    /// Where Copy Block and Copy Link to Block write: the system clipboard, or a
+    /// private pasteboard named by GLOSS_PASTEBOARD, so tests never touch Jay's.
+    static let pasteboard: NSPasteboard = ProcessInfo.processInfo.environment["GLOSS_PASTEBOARD"]
+        .map { NSPasteboard(name: NSPasteboard.Name($0)) } ?? .general
 
     // MARK: tab bar
 
@@ -898,13 +903,13 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
 
     @objc func copyBlock(_ sender: NSMenuItem) {
         guard let s = core.blockSource(UInt32(truncatingIfNeeded: sender.tag)) else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(s, forType: .string)
+        ReaderController.pasteboard.clearContents()
+        ReaderController.pasteboard.setString(s, forType: .string)
     }
 
     @objc func copyBlockLink(_ sender: NSMenuItem) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("\(url.path)#\(blockIdString(UInt32(truncatingIfNeeded: sender.tag)))", forType: .string)
+        ReaderController.pasteboard.clearContents()
+        ReaderController.pasteboard.setString("\(url.path)#\(blockIdString(UInt32(truncatingIfNeeded: sender.tag)))", forType: .string)
     }
 
     // MARK: follow
@@ -1187,7 +1192,7 @@ final class ReaderController: NSWindowController, NSWindowDelegate, NSTableViewD
             guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false),
                   let tv = cell.firstSubview(of: BlockTextView.self) ?? (cell as? BlockTextView),
                   let lm = tv.layoutManager, let tc = tv.textContainer, let ts = tv.textStorage else { continue }
-            ts.enumerateAttribute(.lecternTask, in: NSRange(location: 0, length: ts.length)) { v, r, _ in
+            ts.enumerateAttribute(.glossTask, in: NSRange(location: 0, length: ts.length)) { v, r, _ in
                 guard v != nil else { return }
                 let g = lm.glyphIndexForCharacter(at: r.location)
                 var rect = lm.boundingRect(forGlyphRange: NSRange(location: g, length: 1), in: tc)

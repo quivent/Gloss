@@ -1,9 +1,9 @@
 //! Golden protocol transcript (METHODS §3): every method and the main errors,
-//! against a fixed document. Regenerate deliberately with LECTERN_BLESS=1 and
+//! against a fixed document. Regenerate deliberately with GLOSS_BLESS=1 and
 //! review the diff; clients depend on these shapes.
 
-use lectern_core::doc::OpenOptions;
-use lectern_core::rpc::Server;
+use gloss_core::doc::OpenOptions;
+use gloss_core::rpc::Server;
 use serde_json::{json, Value};
 use std::fs;
 
@@ -44,8 +44,8 @@ fn normalize(v: &mut Value, path: &str) {
 
 #[test]
 fn golden_transcript() {
-    let base = std::env::var_os("LECTERN_TEST_TMP").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    let dir = base.join(format!("lectern-golden-{}", std::process::id()));
+    let base = std::env::var_os("GLOSS_TEST_TMP").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let dir = base.join(format!("gloss-golden-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let dir = fs::canonicalize(&dir).unwrap();
     let file = dir.join("golden.md");
@@ -98,12 +98,12 @@ fn golden_transcript() {
         text.push('\n');
     }
     let golden = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/protocol/transcript.jsonl");
-    if std::env::var_os("LECTERN_BLESS").is_some() || !golden.exists() {
+    if std::env::var_os("GLOSS_BLESS").is_some() || !golden.exists() {
         fs::write(&golden, &text).unwrap();
     } else {
         let want = fs::read_to_string(&golden).unwrap();
         for (i, (a, b)) in text.lines().zip(want.lines()).enumerate() {
-            assert_eq!(a, b, "transcript line {} differs (LECTERN_BLESS=1 to accept)", i + 1);
+            assert_eq!(a, b, "transcript line {} differs (GLOSS_BLESS=1 to accept)", i + 1);
         }
         assert_eq!(text.lines().count(), want.lines().count());
     }

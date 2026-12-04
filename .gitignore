@@ -1,7 +1,9 @@
 /target
 /bench/corpus
 /mac/.build
-/mac/Lectern.app
+/mac/Gloss.app
 /plugin/.claude-plugin/types
 node_modules
 .DS_Store
+__pycache__/
+mac/*.app/

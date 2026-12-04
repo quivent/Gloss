@@ -1,5 +1,5 @@
 //! Black-box measurement of any Markdown app bundle (METHODS §4): the same
-//! procedure for Lectern.app and the Typora reference. Launch with `open`,
+//! procedure for Gloss.app and the Typora reference. Launch with `open`,
 //! watch the window list (no Accessibility permission), wait for CPU to
 //! settle, sum the footprint of every process the app is responsible for,
 //! then terminate what was launched. Refuses an app that is already running,
@@ -212,7 +212,7 @@ pub fn capacity(app: &Path, max_mb: f64, scratch: &Path) -> Value {
             break;
         }
         let p = scratch.join(format!("cap-{}.md", super::label(mb)));
-        std::fs::write(&p, lectern_core::corpus::document(42, (mb * 1e6) as usize)).unwrap();
+        std::fs::write(&p, gloss_core::corpus::document(42, (mb * 1e6) as usize)).unwrap();
         // Launch timing is noisy on a busy machine: three launches per step,
         // and the step passes on the median settle time.
         let runs: Vec<Run> = (0..3).map(|_| run_once(app, &p, CAPACITY_LIMIT)).collect();

@@ -5,7 +5,7 @@ The vocabulary used throughout the suite. Where a term has a precise data defini
 ## Glossary
 
 **Source**
-: The bytes of a Markdown file as they are on disk. Lectern maps the file into memory read-only and never keeps a second copy in the heap. If mapping fails (network volumes, files that are being truncated), Lectern reads it into a buffer of the same size.
+: The bytes of a Markdown file as they are on disk. Gloss maps the file into memory read-only and never keeps a second copy in the heap. If mapping fails (network volumes, files that are being truncated), Gloss reads it into a buffer of the same size.
 
 **Block**
 : A top-level unit of Markdown structure: heading, paragraph, fenced or indented code, list, block quote, table, thematic break, front matter, HTML block (shown as text). A whole list or block quote is one block. Its children are found only when the block is inside the window.
@@ -53,17 +53,17 @@ The vocabulary used throughout the suite. Where a term has a precise data defini
 : For each heading, the count of done and total task items in its section and subsections. Computed from the block index plus a cheap scan of list blocks. It does not need inline parsing.
 
 **Status line**
-: Values from YAML front matter that Lectern recognises (`title`, `status`, `owner`, `updated`, `progress`), shown in the header. Other keys are ignored.
+: Values from YAML front matter that Gloss recognises (`title`, `status`, `owner`, `updated`, `progress`), shown in the header. Other keys are ignored.
 
 **Presentation**
-: An agent's request to show a document to the person (`lectern_present`). Each one is recorded in the session's report list.
+: An agent's request to show a document to the person (`gloss_present`). Each one is recorded in the session's report list.
 
 ## Core principles
 
 1. **Cost follows the view.** Anything that grows with document size must be justified per byte in the budget.
 2. **Update, never reload.** Every change reaches a frontend as a change set. A full rescan is an implementation detail of the core, never a visible reload.
 3. **The reader's eyes are sacred.** Anchoring beats everything except an explicit follow mode.
-4. **Files are the interface.** Agents write ordinary Markdown with ordinary tools. Lectern adds no markup language of its own. Task lists and front matter carry the structure.
+4. **Files are the interface.** Agents write ordinary Markdown with ordinary tools. Gloss adds no markup language of its own. Task lists and front matter carry the structure.
 5. **Thin shells.** Frontends draw and handle input. They do not parse Markdown.
 6. **Writes are rare, small and checked.** The core writes only to toggle a task or set front-matter status, and only when the version still matches.
 
@@ -73,12 +73,12 @@ The vocabulary used throughout the suite. Where a term has a precise data defini
                  file on disk  ◄──────── agents (Write / Edit), editors, scripts
                       │ mmap, FSEvents/kqueue
                ┌──────▼───────┐
-               │  lectern-core  │  block index · windows · change sets · roll-ups · search
+               │  gloss-core  │  block index · windows · change sets · roll-ups · search
                └──┬────┬────┬─┘
         C ABI     │    │    │   JSON-RPC (stdio / unix socket)
         ┌─────────┘    │    └─────────────────────┐
   ┌─────▼──────┐  ┌────▼─────────┐        ┌───────▼────────┐
-  │ Lectern.app  │  │ lectern CLI /  │◄──────►│ Claude Code     │
+  │ Gloss.app  │  │ gloss CLI /  │◄──────►│ Claude Code     │
   │ (TextKit 2)│  │ daemon       │ stdio  │ plugin (pane,   │
   └────────────┘  └────▲─────────┘        │ tools, commands)│
                        │                  └────────────────┘
@@ -90,7 +90,7 @@ The vocabulary used throughout the suite. Where a term has a precise data defini
 The core returns a window as two things. Frontends use whichever suits them:
 
 - **Markdown slice:** the source bytes of the windowed blocks, with link references resolved and appended. The Claude Code pane hands it to the engine's `Markdown` element. A simple host can show it in any Markdown view.
-- **Render ops:** a compact list of styled runs for each block (text, emphasis, code, link, task box, table cell). Lectern for Mac turns these into `NSAttributedString` fragments for TextKit 2. Its viewport-based layout keeps only visible fragments laid out.
+- **Render ops:** a compact list of styled runs for each block (text, emphasis, code, link, task box, table cell). Gloss for Mac turns these into `NSAttributedString` fragments for TextKit 2. Its viewport-based layout keeps only visible fragments laid out.
 
 ## Live-update model
 

@@ -4,7 +4,7 @@
 - Machine: Mac16,1 (Apple M4)
 - OS: macOS 15.7.5
 - Commit: 6ad0cf5
-- Command: `target/release/lectern-bench app /Applications/Typora.app bench/corpus/corpus-50m.md`
+- Command: `target/release/gloss-bench app /Applications/Typora.app bench/corpus/corpus-50m.md`
 
 ```json
 {
@@ -17,7 +17,7 @@
       "alive": true,
       "app_footprint_bytes": 106251848,
       "bytes": 50000145,
-      "file": "~/Lectern/bench/corpus/corpus-50m.md",
+      "file": "./bench/corpus/corpus-50m.md",
       "helper_attribution": "WebKit processes macOS holds the app responsible for (responsibility_get_pid_responsible_for_pid)",
       "helper_processes": [
         {

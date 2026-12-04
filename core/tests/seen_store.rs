@@ -1,18 +1,18 @@
 //! The seen store across processes (audit 2026-12-04): marks merge instead of
 //! overwriting, propagate between open documents, and removals leave a count.
-//! Two `Doc`s on one file stand in for Lectern.app and the daemon.
+//! Two `Doc`s on one file stand in for Gloss.app and the daemon.
 
-use lectern_core::doc::Doc;
+use gloss_core::doc::Doc;
 use std::fs;
 use std::path::PathBuf;
 
 fn setup(name: &str) -> PathBuf {
-    let base = std::env::var_os("LECTERN_TEST_TMP").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    let d = base.join(format!("lectern-seen-{name}-{}", std::process::id()));
+    let base = std::env::var_os("GLOSS_TEST_TMP").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let d = base.join(format!("gloss-seen-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     // One store for this test binary; tests use distinct document paths.
-    std::env::set_var("LECTERN_SEEN_DIR", base.join(format!("lectern-seen-store-{}", std::process::id())));
+    std::env::set_var("GLOSS_SEEN_DIR", base.join(format!("gloss-seen-store-{}", std::process::id())));
     d
 }
 

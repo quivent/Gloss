@@ -12,11 +12,11 @@ pub const MAX_FILES: usize = 2000;
 pub const MAX_BYTES: u64 = 64 << 20;
 
 pub fn dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("LECTERN_SEEN_DIR") {
+    if let Some(d) = std::env::var_os("GLOSS_SEEN_DIR") {
         return PathBuf::from(d);
     }
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    home.join("Library/Application Support/Lectern/seen")
+    home.join("Library/Application Support/Gloss/seen")
 }
 
 pub fn file_for(real: &Path) -> PathBuf {

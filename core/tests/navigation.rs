@@ -1,12 +1,12 @@
 //! Heading anchors, whole-document tasks, search context (2026-12-04).
 
-use lectern_core::api;
-use lectern_core::doc::{slugify, Anchor, Doc, OpenOptions};
+use gloss_core::api;
+use gloss_core::doc::{slugify, Anchor, Doc, OpenOptions};
 use std::fs;
 
 fn open(name: &str, text: &str) -> Doc {
-    let base = std::env::var_os("LECTERN_TEST_TMP").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    let d = base.join(format!("lectern-nav-{name}-{}", std::process::id()));
+    let base = std::env::var_os("GLOSS_TEST_TMP").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let d = base.join(format!("gloss-nav-{name}-{}", std::process::id()));
     fs::create_dir_all(&d).unwrap();
     let p = d.join("doc.md");
     fs::write(&p, text).unwrap();
@@ -64,7 +64,7 @@ fn folded_sections_are_skipped_and_unfold_when_jumped_into() {
     assert_eq!(w["markdown"], "# A\n\n# B\n\nb1");
     assert_eq!(w["folds"].as_array().unwrap().len(), 1);
     // Anchoring inside the folded section drops that fold.
-    a.anchor = Anchor::parse(&lectern_core::doc::id_str(id("a3"))).unwrap();
+    a.anchor = Anchor::parse(&gloss_core::doc::id_str(id("a3"))).unwrap();
     a.before = 0;
     let w = api::window(&d, &a).unwrap();
     assert_eq!(w["folds"].as_array().unwrap().len(), 0);

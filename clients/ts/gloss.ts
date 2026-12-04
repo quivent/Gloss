@@ -1,5 +1,5 @@
-// Lectern protocol client for Node >= 22 (no dependencies). Spawns
-// `lectern serve --stdio` and speaks JSON-RPC 2.0, one message per line.
+// Gloss protocol client for Node >= 22 (no dependencies). Spawns
+// `gloss serve --stdio` and speaks JSON-RPC 2.0, one message per line.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
 
@@ -14,7 +14,7 @@ export type Window = {
 };
 export type Summary = { doc: number; path: string; version: number; blocks: number; title?: string; status?: string; progress?: { done: number; total: number }; unseen: number };
 
-export class LecternError extends Error {
+export class GlossError extends Error {
   code: number;
   kind: string;
   constructor(code: number, message: string, kind: string) {
@@ -24,17 +24,17 @@ export class LecternError extends Error {
   }
 }
 
-export class Lectern {
+export class Gloss {
   private proc: ChildProcessWithoutNullStreams;
   private next = 1;
   private pending = new Map<number, { ok: (v: any) => void; fail: (e: Error) => void }>();
   private listeners = new Set<(method: string, params: any) => void>();
 
-  constructor(bin = process.env.LECTERN_BIN ?? "lectern") {
+  constructor(bin = process.env.GLOSS_BIN ?? "gloss") {
     this.proc = spawn(bin, ["serve", "--stdio"], { stdio: ["pipe", "pipe", "inherit"] });
     createInterface({ input: this.proc.stdout }).on("line", (line) => this.onLine(line));
     this.proc.on("exit", () => {
-      for (const p of this.pending.values()) p.fail(new Error("lectern exited"));
+      for (const p of this.pending.values()) p.fail(new Error("gloss exited"));
       this.pending.clear();
     });
   }
@@ -45,7 +45,7 @@ export class Lectern {
     if (msg.id != null && this.pending.has(msg.id)) {
       const p = this.pending.get(msg.id)!;
       this.pending.delete(msg.id);
-      if (msg.error) p.fail(new LecternError(msg.error.code, msg.error.message, msg.error.data?.name ?? ""));
+      if (msg.error) p.fail(new GlossError(msg.error.code, msg.error.message, msg.error.data?.name ?? ""));
       else p.ok(msg.result);
     } else if (msg.method) {
       for (const l of this.listeners) l(msg.method, msg.params);

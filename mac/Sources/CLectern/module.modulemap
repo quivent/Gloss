@@ -1,4 +1,0 @@
-module CLectern [system] {
-    header "../../../core/include/lectern.h"
-    export *
-}

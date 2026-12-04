@@ -1,7 +1,7 @@
-// The lectern plugin's hooks module (SPECIFICATION §5): a pane that reads and
+// The gloss plugin's hooks module (SPECIFICATION §5): a pane that reads and
 // follows the Markdown documents agents write, model tools to present them,
-// and a /lectern command. Requests go through `lectern rpc`; events come from
-// one `lectern subscribe` stream (§2). $.state holds no document text.
+// and a /gloss command. Requests go through `gloss rpc`; events come from
+// one `gloss subscribe` stream (§2). $.state holds no document text.
 
 import type { EngineInterface, Register, RenderElement } from 'claude-code'
 
@@ -34,8 +34,8 @@ import {
   setView,
   toggleFollow,
   toggleTask,
-} from './lectern'
-import type { OutlineResult, ProgressResult } from './lectern'
+} from './gloss'
+import type { OutlineResult, ProgressResult } from './gloss'
 import { allTasks, copyBlock, followLink, lastSearch, noteGeometry, page, quoteBlock, runSearch, toggleFold, unfoldAll } from './nav'
 import { basename, isNotOpen, resolvePath } from './rpc'
 import {
@@ -52,7 +52,7 @@ import type { Els } from './view'
 
 type $ = EngineInterface
 
-const DENIED = 'lectern binary not installed'
+const DENIED = 'gloss binary not installed'
 const INLINE_ROWS = 12
 /** Rows the pane draws above the document body (the header line). */
 const HEADER_ROWS = 1
@@ -60,11 +60,11 @@ const HEADER_ROWS = 1
 const PRESENT = {
   name: 'present',
   description:
-    'Show a Markdown document to the person in the Lectern pane beside the chat. Call it when a ' +
+    'Show a Markdown document to the person in the Gloss pane beside the chat. Call it when a ' +
     'document (a spec, plan or report) is finished or ready for review, or when you start writing ' +
     'one the person will want to watch (follow: true). Each call is recorded in the pane\'s ' +
     'reports list. The result says whether the pane is on screen (placed); when placed is false, ' +
-    'tell the person they can type /lectern to view it.',
+    'tell the person they can type /gloss to view it.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -133,7 +133,7 @@ async function act($: $, work: () => Promise<unknown>): Promise<void> {
   try {
     await work()
   } catch (err) {
-    $.ui.toast(`lectern: ${message(err)}`)
+    $.ui.toast(`gloss: ${message(err)}`)
   }
 }
 
@@ -202,8 +202,8 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     await $.command.register({
-      name: 'lectern',
-      description: 'Read a Markdown file in the Lectern pane: /lectern <path> | find <words> | follow | outline | tasks | reports | unfold | app | seen | close',
+      name: 'gloss',
+      description: 'Read a Markdown file in the Gloss pane: /gloss <path> | find <words> | follow | outline | tasks | reports | unfold | app | seen | close',
       argumentHint: '[path | find <words> | follow | outline | tasks | reports | unfold | app | seen | close]',
     })
     await $.tool.register(PRESENT)
@@ -223,7 +223,7 @@ export const register: Register = on => {
       try {
         if (await isOpenDoc($, filePath)) await refreshDoc($)
       } catch (err) {
-        $.ui.log(`lectern refresh: ${message(err)}`, { to: 'debug' })
+        $.ui.log(`gloss refresh: ${message(err)}`, { to: 'debug' })
       }
     }
 
@@ -231,7 +231,7 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   // ------------------------------------------------------------ model tools
-  on('tool.run', { tool: 'mcp__lectern__present' }, async ($, e) => {
+  on('tool.run', { tool: 'mcp__gloss__present' }, async ($, e) => {
     const path = e.path
     if (typeof path !== 'string' || path === '') return { deny: 'present needs a path' }
     const title = typeof e.title === 'string' && e.title !== '' ? e.title : undefined
@@ -242,26 +242,26 @@ export const register: Register = on => {
       const d = await getDoc($)
       const name = title ?? (d === null ? basename(path) : docName(d))
       await addReport($, { path: d?.path ?? path, title: name, at: await $.clock.now() })
-      if (!shown.placed) $.ui.toast(`Report ready: ${name} · /lectern to view`)
+      if (!shown.placed) $.ui.toast(`Report ready: ${name} · /gloss to view`)
 
       return answer(shown)
     } catch (err) {
-      return { deny: `lectern: ${message(err)}` }
+      return { deny: `gloss: ${message(err)}` }
     }
-  }).catch(($, e, next) => (next.called ? next(e) : { deny: 'lectern: present failed' }))
+  }).catch(($, e, next) => (next.called ? next(e) : { deny: 'gloss: present failed' }))
 
-  on('tool.run', { tool: 'mcp__lectern__progress' }, async ($, e) => {
+  on('tool.run', { tool: 'mcp__gloss__progress' }, async ($, e) => {
     if (await isDegraded($)) return { deny: DENIED }
     const path = e.path
     if (typeof path !== 'string' || path === '') return { deny: 'progress needs a path' }
     try {
       return answer(await byPath<ProgressResult>($, 'progress', path))
     } catch (err) {
-      return { deny: `lectern: ${message(err)}` }
+      return { deny: `gloss: ${message(err)}` }
     }
-  }).catch(($, e, next) => (next.called ? next(e) : { deny: 'lectern: progress failed' }))
+  }).catch(($, e, next) => (next.called ? next(e) : { deny: 'gloss: progress failed' }))
 
-  on('tool.run', { tool: 'mcp__lectern__outline' }, async ($, e) => {
+  on('tool.run', { tool: 'mcp__gloss__outline' }, async ($, e) => {
     if (await isDegraded($)) return { deny: DENIED }
     const path = e.path
     if (typeof path !== 'string' || path === '') return { deny: 'outline needs a path' }
@@ -269,29 +269,29 @@ export const register: Register = on => {
     try {
       return answer(await byPath<OutlineResult>($, 'outline', path, { depth }))
     } catch (err) {
-      return { deny: `lectern: ${message(err)}` }
+      return { deny: `gloss: ${message(err)}` }
     }
-  }).catch(($, e, next) => (next.called ? next(e) : { deny: 'lectern: outline failed' }))
+  }).catch(($, e, next) => (next.called ? next(e) : { deny: 'gloss: outline failed' }))
 
-  // ------------------------------------------------------------ /lectern
-  on('command.run', { command: 'lectern' }, async ($, e) => {
+  // ------------------------------------------------------------ /gloss
+  on('command.run', { command: 'gloss' }, async ($, e) => {
     const arg = e.args.trim()
     const show = async () => {
       const d = await getDoc($)
-      await $.ui.open({ id: PANE, title: d === null ? 'Lectern' : docName(d), focus: true })
+      await $.ui.open({ id: PANE, title: d === null ? 'Gloss' : docName(d), focus: true })
     }
     try {
       if (arg.startsWith('find ') || arg === 'find') {
-        if (await isDegraded($)) return { text: `Lectern: search needs the lectern binary (${DENIED}).` }
+        if (await isDegraded($)) return { text: `Gloss: search needs the gloss binary (${DENIED}).` }
         const q = arg.slice(4).trim()
         if (q === '') {
           await setView($, 'search')
           await show()
-          return { text: 'Lectern: type in the Find field.' }
+          return { text: 'Gloss: type in the Find field.' }
         }
         const n = await runSearch($, q)
         await show()
-        return { text: `Lectern: ${n} match${n === 1 ? '' : 'es'} for “${q}”.` }
+        return { text: `Gloss: ${n} match${n === 1 ? '' : 'es'} for “${q}”.` }
       }
       switch (arg) {
         case '': {
@@ -299,13 +299,13 @@ export const register: Register = on => {
           if (d === null) await setView($, 'reports')
           await show()
 
-          return { text: d === null ? 'Lectern: no document open; showing reports.' : `Lectern: ${docName(d)}` }
+          return { text: d === null ? 'Gloss: no document open; showing reports.' : `Gloss: ${docName(d)}` }
         }
         case 'follow': {
           const isOn = await toggleFollow($)
           await show()
 
-          return { text: `Lectern: follow ${isOn ? 'on' : 'off'}.` }
+          return { text: `Gloss: follow ${isOn ? 'on' : 'off'}.` }
         }
         case 'outline':
         case 'tasks':
@@ -313,55 +313,55 @@ export const register: Register = on => {
           await setView($, arg)
           await show()
 
-          return { text: `Lectern: ${arg}.` }
+          return { text: `Gloss: ${arg}.` }
         case 'unfold': {
           const n = await unfoldAll($)
-          return { text: `Lectern: ${n} section${n === 1 ? '' : 's'} unfolded.` }
+          return { text: `Gloss: ${n} section${n === 1 ? '' : 's'} unfolded.` }
         }
         case 'seen': {
-          if (await isDegraded($)) return { text: `Lectern: change marks need the lectern binary (${DENIED}).` }
+          if (await isDegraded($)) return { text: `Gloss: change marks need the gloss binary (${DENIED}).` }
           await markSeen($)
 
-          return { text: 'Lectern: every block marked seen.' }
+          return { text: 'Gloss: every block marked seen.' }
         }
         case 'close':
           await closeDoc($)
 
-          return { text: 'Lectern: closed.' }
+          return { text: 'Gloss: closed.' }
         case 'app': {
           const d = await getDoc($)
           const { be } = await ready($)
-          if (d === null) return { text: 'Lectern: no document open. /lectern <path> opens one.' }
-          if (be === null) return { text: `Lectern: ${DENIED}.` }
-          // Opens at the pane's reading position (lectern:// URL inside `lectern open --anchor`).
+          if (d === null) return { text: 'Gloss: no document open. /gloss <path> opens one.' }
+          if (be === null) return { text: `Gloss: ${DENIED}.` }
+          // Opens at the pane's reading position (gloss:// URL inside `gloss open --anchor`).
           const at = d.anchor === 'top' ? [] : ['--anchor', d.anchor]
           const ran = await $.process.run([be.bin, 'open', d.path, ...at], { timeoutMs: 15_000 })
           if (ran.exitCode !== 0) {
-            const why = (ran.stderr.trim().split('\n').at(-1) ?? '').replace(/^lectern:\s*/, '')
-            $.ui.toast(`Lectern.app: ${why || `exit ${ran.exitCode}`}`)
+            const why = (ran.stderr.trim().split('\n').at(-1) ?? '').replace(/^gloss:\s*/, '')
+            $.ui.toast(`Gloss.app: ${why || `exit ${ran.exitCode}`}`)
 
-            return { text: `Lectern.app did not open: ${why || `exit ${ran.exitCode}`}` }
+            return { text: `Gloss.app did not open: ${why || `exit ${ran.exitCode}`}` }
           }
 
-          return { text: `Lectern.app: ${docName(d)}` }
+          return { text: `Gloss.app: ${docName(d)}` }
         }
         default: {
           const shown = await openPath($, arg, { isAsked: true })
           const d = await getDoc($)
 
           return {
-            text: `Lectern: ${d === null ? arg : docName(d)} · ${shown.blocks} blocks` +
+            text: `Gloss: ${d === null ? arg : docName(d)} · ${shown.blocks} blocks` +
               (shown.progress === undefined ? '' : ` · ${shown.progress.done}/${shown.progress.total} tasks`),
           }
         }
       }
     } catch (err) {
-      return { text: `Lectern: ${message(err)}` }
+      return { text: `Gloss: ${message(err)}` }
     }
   })
 
   // ------------------------------------------------------------ the pane
-  on('ui.render', { component: 'Pane', requestId: 'lectern' }, async ($, e) => {
+  on('ui.render', { component: 'Pane', requestId: 'gloss' }, async ($, e) => {
     const table = $.ui.resolve(e)
     const els: Els = {
       Box: table.Box,
@@ -382,7 +382,7 @@ export const register: Register = on => {
       getReports($),
       ready($),
     ])
-    const name = d === null ? 'Lectern' : docName(d)
+    const name = d === null ? 'Gloss' : docName(d)
     if (e.props.placement === 'widget') return Widget(els, name, d)
 
     const degraded = c.be === null
@@ -395,10 +395,10 @@ export const register: Register = on => {
     if (view === 'reports') {
       body = ReportList(els, reports, await $.clock.now(), relativeAge, r => openFromPane($, r.path))
     } else if (d === null) {
-      body = <Text dimColor>No document open. /lectern &lt;path&gt; opens one; /lectern reports lists what agents presented.</Text>
+      body = <Text dimColor>No document open. /gloss &lt;path&gt; opens one; /gloss reports lists what agents presented.</Text>
     } else if (c.be === null) {
       if (view !== 'doc') {
-        body = <Text dimColor>The {view} view needs the lectern binary ({DENIED}).</Text>
+        body = <Text dimColor>The {view} view needs the gloss binary ({DENIED}).</Text>
       } else {
         try {
           const basic = await readBasic($, d)
@@ -452,7 +452,7 @@ export const register: Register = on => {
           $.clock.after(0, () => void reattach($).catch(() => undefined))
           body = <Text dimColor>Opening {name} again…</Text>
         } else {
-          body = <Text dimColor>lectern: {message(err)}</Text>
+          body = <Text dimColor>gloss: {message(err)}</Text>
         }
       }
     }

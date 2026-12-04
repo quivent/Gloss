@@ -1,38 +1,38 @@
-//! `lectern`: command-line reader, daemon and protocol client.
+//! `gloss`: command-line reader, daemon and protocol client.
 
 mod daemon;
 mod hub;
 
-use lectern_core::api::{self, WindowArgs};
-use lectern_core::doc::{Anchor, Doc, OpenOptions};
+use gloss_core::api::{self, WindowArgs};
+use gloss_core::doc::{Anchor, Doc, OpenOptions};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "lectern: a memory-lean, live Markdown reader
+const USAGE: &str = "gloss: a memory-lean, live Markdown reader
 
 usage:
-  lectern outline <file> [--depth N] [--json]   heading tree with task roll-ups
-  lectern progress <file> [--json]              task progress, per section
-  lectern cat <file> [--anchor A] [--blocks N]  print a window of the document
-  lectern search <file> <query> [--limit N]     find text (ASCII case-insensitive)
-  lectern stats <file>                          index size and blocks
-  lectern open <file|folder> [--anchor A]       open in Lectern.app (at b-<id>, h:<slug>, i:<row>)
-  lectern thumb <image> [--columns N]           PNG thumbnail for the terminal pane
-  lectern seen --clear [<file>]                 forget change marks
-  lectern rpc [--client ID] <method> [json]     one request through the daemon
-  lectern subscribe --client ID                 stream a client's notifications
-  lectern serve --stdio                         JSON-RPC on stdin/stdout
-  lectern daemon                                run the daemon in the foreground
-  lectern socket-path                           where this build's daemon listens
-  lectern --version";
+  gloss outline <file> [--depth N] [--json]   heading tree with task roll-ups
+  gloss progress <file> [--json]              task progress, per section
+  gloss cat <file> [--anchor A] [--blocks N]  print a window of the document
+  gloss search <file> <query> [--limit N]     find text (ASCII case-insensitive)
+  gloss stats <file>                          index size and blocks
+  gloss open <file|folder> [--anchor A]       open in Gloss.app (at b-<id>, h:<slug>, i:<row>)
+  gloss thumb <image> [--columns N]           PNG thumbnail for the terminal pane
+  gloss seen --clear [<file>]                 forget change marks
+  gloss rpc [--client ID] <method> [json]     one request through the daemon
+  gloss subscribe --client ID                 stream a client's notifications
+  gloss serve --stdio                         JSON-RPC on stdin/stdout
+  gloss daemon                                run the daemon in the foreground
+  gloss socket-path                           where this build's daemon listens
+  gloss --version";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
         Ok(code) => code,
         Err(e) => {
-            eprintln!("lectern: {e}");
+            eprintln!("gloss: {e}");
             ExitCode::from(1)
         }
     }
@@ -78,7 +78,7 @@ fn run(args: &[String]) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let rest = &args[1..];
     match cmd.as_str() {
         "--version" | "-V" | "version" => {
-            println!("lectern {} (protocol {})", env!("CARGO_PKG_VERSION"), api::PROTOCOL);
+            println!("gloss {} (protocol {})", env!("CARGO_PKG_VERSION"), api::PROTOCOL);
         }
         "--help" | "-h" | "help" => println!("{USAGE}"),
         "outline" => {
@@ -150,7 +150,7 @@ fn run(args: &[String]) -> Result<ExitCode, Box<dyn std::error::Error>> {
                     "bytes": doc.source().len(),
                     "blocks": doc.blocks().len(),
                     "index_bytes": doc.index_bytes(),
-                    "bytes_per_block": std::mem::size_of::<lectern_core::Block>(),
+                    "bytes_per_block": std::mem::size_of::<gloss_core::Block>(),
                     "mapped": doc.is_mapped(),
                     "open_ms": (ms * 100.0).round() / 100.0,
                 })
@@ -168,13 +168,13 @@ fn run(args: &[String]) -> Result<ExitCode, Box<dyn std::error::Error>> {
                             .map(|b| if b.is_ascii_alphanumeric() || b"-._~/".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
                             .collect()
                     };
-                    let url = format!("lectern://open?path={}&anchor={}", enc(&abs.to_string_lossy()), enc(a));
+                    let url = format!("gloss://open?path={}&anchor={}", enc(&abs.to_string_lossy()), enc(a));
                     std::process::Command::new("open").arg(url).status()?
                 }
-                None => std::process::Command::new("open").args(["-b", "local.jay.lectern"]).arg(&abs).status()?,
+                None => std::process::Command::new("open").args(["-b", "local.jay.gloss"]).arg(&abs).status()?,
             };
             if !st.success() {
-                return Err("Lectern.app is not installed (build it with mac/build.sh)".into());
+                return Err("Gloss.app is not installed (build it with mac/build.sh)".into());
             }
         }
         "thumb" => {
@@ -185,12 +185,12 @@ fn run(args: &[String]) -> Result<ExitCode, Box<dyn std::error::Error>> {
         }
         "seen" => {
             if !flag(rest, "--clear") {
-                return Err("usage: lectern seen --clear [<file>]".into());
+                return Err("usage: gloss seen --clear [<file>]".into());
             }
             let pos = positional(rest, &[]);
             let n = match pos.first() {
-                Some(p) => lectern_core::seen::clear(Some(&std::fs::canonicalize(p)?))?,
-                None => lectern_core::seen::clear(None)?,
+                Some(p) => gloss_core::seen::clear(Some(&std::fs::canonicalize(p)?))?,
+                None => gloss_core::seen::clear(None)?,
             };
             println!("cleared {n}");
         }
@@ -216,7 +216,7 @@ fn run(args: &[String]) -> Result<ExitCode, Box<dyn std::error::Error>> {
         }
         "serve" => {
             if !flag(rest, "--stdio") {
-                return Err("usage: lectern serve --stdio".into());
+                return Err("usage: gloss serve --stdio".into());
             }
             daemon::run_stdio()?;
         }
@@ -238,7 +238,7 @@ fn thumb(src: &Path, cols: u32) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let key = format!("{}|{:?}|{}", src.display(), meta.modified()?, px);
     let h = xxhash(&key);
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    let dir = home.join("Library/Caches/Lectern/thumbs");
+    let dir = home.join("Library/Caches/Gloss/thumbs");
     std::fs::create_dir_all(&dir)?;
     let out = dir.join(format!("{h:016x}.png"));
     if !out.exists() {

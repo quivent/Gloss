@@ -1,13 +1,13 @@
 //! Writes are byte-exact and refuse anything uncertain (audit 2026-12-04).
 
-use lectern_core::doc::{Doc, OpenOptions};
-use lectern_core::scan::Kind;
+use gloss_core::doc::{Doc, OpenOptions};
+use gloss_core::scan::Kind;
 use std::fs;
 use std::path::PathBuf;
 
 fn dir(name: &str) -> PathBuf {
-    let base = std::env::var_os("LECTERN_TEST_TMP").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    let d = base.join(format!("lectern-writes-{name}-{}", std::process::id()));
+    let base = std::env::var_os("GLOSS_TEST_TMP").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let d = base.join(format!("gloss-writes-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -72,7 +72,7 @@ fn stale_version_and_outside_writes_are_refused() {
     let id = list_id(&doc);
     // An agent writes after we read but before we refresh.
     fs::write(&p, "- [ ] one\n- [ ] added by an agent\n").unwrap();
-    assert!(matches!(doc.toggle_task(id, 0, true, doc.version()), Err(lectern_core::Error::Version)));
+    assert!(matches!(doc.toggle_task(id, 0, true, doc.version()), Err(gloss_core::Error::Version)));
     assert_eq!(fs::read_to_string(&p).unwrap(), "- [ ] one\n- [ ] added by an agent\n", "the agent's write survives");
 }
 
@@ -85,7 +85,7 @@ fn symlinks_are_not_written_through() {
     std::os::unix::fs::symlink(&real, &link).unwrap();
     let mut doc = Doc::open_with(&link, opts()).unwrap();
     let id = list_id(&doc);
-    assert!(matches!(doc.toggle_task(id, 0, true, doc.version()), Err(lectern_core::Error::Symlink)));
+    assert!(matches!(doc.toggle_task(id, 0, true, doc.version()), Err(gloss_core::Error::Symlink)));
     assert_eq!(fs::read_to_string(&real).unwrap(), "- [ ] one\n");
 }
 

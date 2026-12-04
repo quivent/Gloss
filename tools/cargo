@@ -1,12 +1,12 @@
 #!/bin/zsh
-# Runs the real cargo for ~/Lectern only. Jay authorized bypassing the
+# Runs the real cargo for ~/Gloss only. Jay authorized bypassing the
 # workspace storage guard for this project on 2026-12-04; this wrapper keeps
 # a hard floor of its own so builds never run the disk below 8.5 GiB free.
 set -euo pipefail
 free_kb=$(df -k "$HOME" | awk 'NR==2 {print $4}')
 # Floor: 8.5 GiB by default. Jay may lower it for a build with
-# LECTERN_DISK_FLOOR_GIB (granted 2026-12-04); never below 4 GiB.
-floor_gib=${LECTERN_DISK_FLOOR_GIB:-8.5}
+# GLOSS_DISK_FLOOR_GIB (granted 2026-12-04); never below 4 GiB.
+floor_gib=${GLOSS_DISK_FLOOR_GIB:-8.5}
 (( floor_gib < 4 )) && floor_gib=4
 floor_kb=$(( floor_gib * 1048576 ))
 if (( free_kb < floor_kb )); then

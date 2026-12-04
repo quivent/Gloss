@@ -3,7 +3,7 @@ import ImageIO
 
 extension NSAttributedString.Key {
     /// Task checkbox: "<item>:<0|1>" (item index within the block, checked).
-    static let lecternTask = NSAttributedString.Key("LecternTask")
+    static let glossTask = NSAttributedString.Key("GlossTask")
 }
 
 /// Clickable task checkbox, drawn at draw time so it follows light/dark.
@@ -102,7 +102,7 @@ final class ImageCache {
     private var inflight: [String: [() -> Void]] = [:]
     private var tick: UInt64 = 0
     private(set) var bytes = 0
-    private let queue = DispatchQueue(label: "lectern.images", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "gloss.images", qos: .userInitiated)
 
     init(limit: Int) { self.limit = limit }
 

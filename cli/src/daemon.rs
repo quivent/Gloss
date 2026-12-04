@@ -1,6 +1,6 @@
-//! `lectern daemon` (Unix socket, many clients) and `lectern serve --stdio`
-//! (one client), plus the client side used by `lectern rpc` and
-//! `lectern subscribe`.
+//! `gloss daemon` (Unix socket, many clients) and `gloss serve --stdio`
+//! (one client), plus the client side used by `gloss rpc` and
+//! `gloss subscribe`.
 
 use crate::hub::Hub;
 use std::fs;
@@ -16,16 +16,16 @@ use std::time::{Duration, Instant};
 pub const IDLE_EXIT: Duration = Duration::from_secs(600);
 
 pub fn socket_dir() -> PathBuf {
-    let want = match std::env::var_os("LECTERN_SOCKET_DIR") {
+    let want = match std::env::var_os("GLOSS_SOCKET_DIR") {
         Some(d) => PathBuf::from(d),
         None => {
             let tmp = std::env::var_os("TMPDIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
-            tmp.join(format!("lectern-{}", uid()))
+            tmp.join(format!("gloss-{}", uid()))
         }
     };
     // A Unix socket path must fit sun_path (104 bytes on macOS). A long
     // folder would make bind fail; use a short, stable folder in /tmp instead.
-    if want.as_os_str().len() + "/lectern-00000000.sock".len() < 100 {
+    if want.as_os_str().len() + "/gloss-00000000.sock".len() < 100 {
         return want;
     }
     let mut h: u64 = 0xcbf29ce484222325;
@@ -33,7 +33,7 @@ pub fn socket_dir() -> PathBuf {
         h ^= *b as u64;
         h = h.wrapping_mul(0x100000001b3);
     }
-    PathBuf::from(format!("/tmp/lectern-{}-{:08x}", uid(), h as u32))
+    PathBuf::from(format!("/tmp/gloss-{}-{:08x}", uid(), h as u32))
 }
 
 fn uid() -> u32 {
@@ -54,7 +54,7 @@ fn same_user(conn: &UnixStream) -> bool {
 }
 
 /// The socket is named after this binary's identity (size and mtime), so a
-/// rebuilt or upgraded `lectern` never talks to a daemon running an older
+/// rebuilt or upgraded `gloss` never talks to a daemon running an older
 /// binary; the old one exits when idle.
 pub fn build_tag() -> String {
     let meta = std::env::current_exe().and_then(fs::metadata).ok();
@@ -73,7 +73,7 @@ pub fn build_tag() -> String {
 }
 
 pub fn socket_path() -> PathBuf {
-    socket_dir().join(format!("lectern-{}.sock", build_tag()))
+    socket_dir().join(format!("gloss-{}.sock", build_tag()))
 }
 
 fn ensure_dir() -> io::Result<PathBuf> {
@@ -86,7 +86,7 @@ fn ensure_dir() -> io::Result<PathBuf> {
 /// Runs the daemon in the foreground until idle.
 pub fn run_daemon() -> io::Result<()> {
     let d = ensure_dir()?;
-    let lock = fs::OpenOptions::new().create(true).write(true).truncate(false).open(d.join(format!("lectern-{}.lock", build_tag())))?;
+    let lock = fs::OpenOptions::new().create(true).write(true).truncate(false).open(d.join(format!("gloss-{}.lock", build_tag())))?;
     if lock.try_lock().is_err() {
         return Ok(()); // another daemon is running
     }
@@ -165,7 +165,7 @@ fn serve_conn(hub: Arc<Hub>, conn: UnixStream) -> io::Result<()> {
     Ok(())
 }
 
-/// `lectern serve --stdio`: one client on stdin/stdout, with notifications.
+/// `gloss serve --stdio`: one client on stdin/stdout, with notifications.
 pub fn run_stdio() -> io::Result<()> {
     let hub = Hub::new();
     let (tx, rx) = mpsc::channel::<String>();
@@ -219,7 +219,7 @@ pub fn connect() -> io::Result<UnixStream> {
             return Ok(s);
         }
         if Instant::now() > until {
-            return Err(io::Error::new(io::ErrorKind::TimedOut, "lectern daemon did not start"));
+            return Err(io::Error::new(io::ErrorKind::TimedOut, "gloss daemon did not start"));
         }
         thread::sleep(Duration::from_millis(20));
     }
@@ -246,7 +246,7 @@ pub fn rpc(method: &str, params: serde_json::Value, client: &str) -> io::Result<
     }
 }
 
-/// `lectern subscribe --client X`: prints the client's notifications, one
+/// `gloss subscribe --client X`: prints the client's notifications, one
 /// per line, until the daemon goes away or stdout closes.
 pub fn subscribe(client: &str) -> io::Result<()> {
     let conn = connect()?;

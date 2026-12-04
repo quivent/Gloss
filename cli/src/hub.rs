@@ -1,7 +1,7 @@
-//! The shared state behind `lectern daemon` and `lectern serve --stdio`:
+//! The shared state behind `gloss daemon` and `gloss serve --stdio`:
 //! the RPC server, the clients' notification sinks and the file watcher.
 
-use lectern_core::rpc::{Notice, Server};
+use gloss_core::rpc::{Notice, Server};
 use notify::{RecursiveMode, Watcher};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -123,11 +123,11 @@ impl Hub {
     }
 
     /// Watches exactly the folders of the open documents, plus the seen
-    /// store (marks written by Lectern.app reach the pane live).
+    /// store (marks written by Gloss.app reach the pane live).
     pub fn sync_watches(&self) {
         let mut want = lock(&self.server).watched_dirs();
         if !want.is_empty() {
-            let sd = lectern_core::seen::dir();
+            let sd = gloss_core::seen::dir();
             let _ = std::fs::create_dir_all(&sd);
             want.insert(std::fs::canonicalize(&sd).unwrap_or(sd));
         }
@@ -177,7 +177,7 @@ fn debounce_loop(hub: Arc<Hub>, rx: Receiver<PathBuf>) {
         let notices = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let mut s = lock(&hub.server);
             let mut all = Vec::new();
-            let seen_dir = std::fs::canonicalize(lectern_core::seen::dir()).ok();
+            let seen_dir = std::fs::canonicalize(gloss_core::seen::dir()).ok();
             for d in &dirs {
                 let canon = std::fs::canonicalize(d).unwrap_or(d.clone());
                 if Some(&canon) == seen_dir.as_ref() {

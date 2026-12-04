@@ -3,9 +3,9 @@
 //! nesting, unclosed constructs) and random, wrongly typed parameters.
 //! The server turns a panic into E_INTERNAL; any E_INTERNAL is a bug.
 
-use lectern_core::corpus::Rng;
-use lectern_core::doc::OpenOptions;
-use lectern_core::rpc::Server;
+use gloss_core::corpus::Rng;
+use gloss_core::doc::OpenOptions;
+use gloss_core::rpc::Server;
 use serde_json::{json, Value};
 use std::fs;
 
@@ -44,10 +44,10 @@ fn junk(r: &mut Rng) -> Value {
 
 #[test]
 fn no_request_panics() {
-    let base = std::env::var_os("LECTERN_TEST_TMP").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    let d = base.join(format!("lectern-fuzz-{}", std::process::id()));
+    let base = std::env::var_os("GLOSS_TEST_TMP").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let d = base.join(format!("gloss-fuzz-{}", std::process::id()));
     fs::create_dir_all(&d).unwrap();
-    let rounds: u64 = std::env::var("LECTERN_FUZZ_ROUNDS").ok().and_then(|v| v.parse().ok()).unwrap_or(300);
+    let rounds: u64 = std::env::var("GLOSS_FUZZ_ROUNDS").ok().and_then(|v| v.parse().ok()).unwrap_or(300);
     let mut internal = Vec::new();
     for seed in 0..rounds {
         let mut r = Rng::new(seed);

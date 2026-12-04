@@ -1,16 +1,16 @@
-//! lectern-bench: measures the budgets of SPECIFICATION §7.
+//! gloss-bench: measures the budgets of SPECIFICATION §7.
 //!
-//!   lectern-bench gen [--sizes 0.1,1,10,50]      write the corpus to bench/corpus
-//!   lectern-bench core [--quick|--full]          in-process budgets (B1 B2 B5 B7 B8 B9 B12)
-//!   lectern-bench app <App.app> <file.md>...     black-box: window, settle, footprint
-//!   lectern-bench capacity <App.app> [--max MB]  black-box capacity ladder (B14)
+//!   gloss-bench gen [--sizes 0.1,1,10,50]      write the corpus to bench/corpus
+//!   gloss-bench core [--quick|--full]          in-process budgets (B1 B2 B5 B7 B8 B9 B12)
+//!   gloss-bench app <App.app> <file.md>...     black-box: window, settle, footprint
+//!   gloss-bench capacity <App.app> [--max MB]  black-box capacity ladder (B14)
 //!
 //! Reports are printed as JSON and written to docs/bench/ as Markdown.
 
 mod apps;
 
-use lectern_core::api::{self, WindowArgs};
-use lectern_core::doc::{Anchor, Doc, OpenOptions};
+use gloss_core::api::{self, WindowArgs};
+use gloss_core::doc::{Anchor, Doc, OpenOptions};
 use serde_json::{json, Value};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::fs;
@@ -52,14 +52,14 @@ pub fn root() -> PathBuf {
 }
 
 pub fn corpus_dir() -> PathBuf {
-    std::env::var_os("LECTERN_CORPUS").map(PathBuf::from).unwrap_or_else(|| root().join("bench/corpus"))
+    std::env::var_os("GLOSS_CORPUS").map(PathBuf::from).unwrap_or_else(|| root().join("bench/corpus"))
 }
 
 pub fn corpus_file(mb: f64) -> PathBuf {
     let p = corpus_dir().join(format!("corpus-{}.md", label(mb)));
     if !p.exists() {
         fs::create_dir_all(corpus_dir()).unwrap();
-        fs::write(&p, lectern_core::corpus::document(42, (mb * 1e6) as usize)).unwrap();
+        fs::write(&p, gloss_core::corpus::document(42, (mb * 1e6) as usize)).unwrap();
     }
     p
 }
@@ -138,13 +138,13 @@ fn core_size(mb: f64, scratch: &Path) -> Value {
     fs::copy(&src, &copy).unwrap();
     let mut d = Doc::open_with(&copy, opts()).unwrap();
     let mut appends = Vec::new();
-    let mut r = lectern_core::corpus::Rng::new(9);
+    let mut r = gloss_core::corpus::Rng::new(9);
     let mut h = 0;
     let mut text = fs::read_to_string(&copy).unwrap();
     for _ in 0..15 {
         let mut add = String::new();
         while add.len() < 4000 {
-            add.push_str(&lectern_core::corpus::block(&mut r, &mut h));
+            add.push_str(&gloss_core::corpus::block(&mut r, &mut h));
             add.push_str("\n\n");
         }
         text.push_str(&add);
@@ -171,7 +171,7 @@ fn core_size(mb: f64, scratch: &Path) -> Value {
         "size": label(mb),
         "bytes": fs::metadata(&src).unwrap().len(),
         "blocks": blocks,
-        "bytes_per_block_record": std::mem::size_of::<lectern_core::Block>(),
+        "bytes_per_block_record": std::mem::size_of::<gloss_core::Block>(),
         "open_ms_median": round(median(opens)),
         "heap_bytes_doc": heap_doc,
         "heap_mb_per_doc_mb": round(heap_doc as f64 / (mb * 1e6)),
@@ -192,14 +192,14 @@ fn progress_tokens(scratch: &Path) -> Value {
 }
 
 fn progress_case(scratch: &Path, prose_per_section: usize) -> Value {
-    let mut r = lectern_core::corpus::Rng::new(3);
+    let mut r = gloss_core::corpus::Rng::new(3);
     let mut s = String::from("# Spec\n\n");
     for sec in 0..6 {
         s.push_str(&format!("## Phase {sec}: build the {} part\n\nSome prose about this phase.\n\n", ["index", "window", "pane", "app", "api", "bench"][sec]));
         let mut prose = String::new();
         while prose.len() < prose_per_section {
             let mut h = 0;
-            let b = lectern_core::corpus::block(&mut r, &mut h);
+            let b = gloss_core::corpus::block(&mut r, &mut h);
             if !b.starts_with('#') && !b.contains("- [") {
                 prose.push_str(&b);
                 prose.push_str("\n\n");
@@ -230,9 +230,9 @@ fn progress_case(scratch: &Path, prose_per_section: usize) -> Value {
 
 /// B5: daemon RSS/footprint with 20 open documents of 1 MB.
 fn daemon_twenty(scratch: &Path) -> Value {
-    let bin = root().join("target/release/lectern");
+    let bin = root().join("target/release/gloss");
     if !bin.exists() {
-        return json!({ "skipped": "build target/release/lectern first" });
+        return json!({ "skipped": "build target/release/gloss first" });
     }
     let sock = scratch.join("sock");
     let _ = fs::create_dir_all(&sock);
@@ -247,8 +247,8 @@ fn daemon_twenty(scratch: &Path) -> Value {
     }
     let mut daemon = std::process::Command::new(&bin)
         .arg("daemon")
-        .env("LECTERN_SOCKET_DIR", &sock)
-        .env("LECTERN_SEEN_DIR", scratch.join("seen"))
+        .env("GLOSS_SOCKET_DIR", &sock)
+        .env("GLOSS_SEEN_DIR", scratch.join("seen"))
         .spawn()
         .unwrap();
     std::thread::sleep(std::time::Duration::from_millis(300));
@@ -256,7 +256,7 @@ fn daemon_twenty(scratch: &Path) -> Value {
         let out = std::process::Command::new(&bin)
             .args(["rpc", "--client", "bench", "open"])
             .arg(json!({ "path": p }).to_string())
-            .env("LECTERN_SOCKET_DIR", &sock)
+            .env("GLOSS_SOCKET_DIR", &sock)
             .output()
             .unwrap();
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
@@ -340,9 +340,9 @@ fn write_report(name: &str, title: &str, v: &Value) -> PathBuf {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let cmd = args.first().map(|s| s.as_str()).unwrap_or("core");
-    let scratch = std::env::temp_dir().join(format!("lectern-bench-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("gloss-bench-{}", std::process::id()));
     fs::create_dir_all(&scratch).unwrap();
-    std::env::set_var("LECTERN_SNAPSHOT_DIR", scratch.join("snap"));
+    std::env::set_var("GLOSS_SNAPSHOT_DIR", scratch.join("snap"));
     match cmd {
         "gen" => {
             let sizes = args
@@ -394,7 +394,7 @@ fn main() {
             let p = write_report(&format!("capacity-{name}"), &format!("Capacity ladder: {name}"), &v);
             eprintln!("report: {}", p.display());
         }
-        _ => eprintln!("usage: lectern-bench gen|core|app|capacity (see source header)"),
+        _ => eprintln!("usage: gloss-bench gen|core|app|capacity (see source header)"),
     }
     let _ = fs::remove_dir_all(&scratch);
 }

@@ -1,10 +1,10 @@
 [package]
-name = "lectern-core"
+name = "gloss-core"
 version.workspace = true
 edition.workspace = true
 
 [lib]
-name = "lectern_core"
+name = "gloss_core"
 crate-type = ["rlib", "staticlib"]
 
 [dependencies]

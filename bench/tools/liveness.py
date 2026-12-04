@@ -2,15 +2,15 @@
 subscriber about writes made outside Claude Code (editors, scripts, other
 sessions). Appends and in-place rewrites, timed from write to notification.
 
-python3 bench/tools/liveness.py [count]   (uses target/release/lectern, a private socket)
+python3 bench/tools/liveness.py [count]   (uses target/release/gloss, a private socket)
 """
 import json, os, subprocess, sys, tempfile, threading, time, queue
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-bin_ = os.path.join(root, "target/release/lectern")
+bin_ = os.path.join(root, "target/release/gloss")
 count = int(sys.argv[1]) if len(sys.argv) > 1 else 300
-tmp = tempfile.mkdtemp(prefix="lectern-live-")
-env = dict(os.environ, LECTERN_SOCKET_DIR=os.path.join(tmp, "s"), LECTERN_SEEN_DIR=os.path.join(tmp, "seen"))
+tmp = tempfile.mkdtemp(prefix="gloss-live-")
+env = dict(os.environ, GLOSS_SOCKET_DIR=os.path.join(tmp, "s"), GLOSS_SEEN_DIR=os.path.join(tmp, "seen"))
 doc = os.path.join(tmp, "doc.md")
 text = "# Live\n\nfirst\n"
 open(doc, "w").write(text)

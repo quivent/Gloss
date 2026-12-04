@@ -1,14 +1,14 @@
-# Capacity ladder: lectern
+# Capacity ladder: gloss
 
 - Date: 2026-12-04
 - Machine: Mac16,1 (Apple M4)
 - OS: macOS 15.7.5
 - Commit: uncommitted
-- Command: `target/release/lectern-bench capacity mac/Lectern.app --max 100`
+- Command: `target/release/gloss-bench capacity mac/Gloss.app --max 100`
 
 ```json
 {
-  "app": "mac/Lectern.app",
+  "app": "mac/Gloss.app",
   "app_version": "",
   "largest_ok_mb": 100.0,
   "limit_ms": 2000,
@@ -22,7 +22,7 @@
         "alive": true,
         "app_footprint_bytes": 21726264,
         "bytes": 1000024,
-        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/lectern-bench-5923/cap-1m.md",
+        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/gloss-bench-5923/cap-1m.md",
         "helper_attribution": "WebKit processes macOS holds the app responsible for (responsibility_get_pid_responsible_for_pid)",
         "helper_processes": [],
         "pid": 7104,
@@ -45,7 +45,7 @@
         "alive": true,
         "app_footprint_bytes": 21578904,
         "bytes": 2000014,
-        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/lectern-bench-5923/cap-2m.md",
+        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/gloss-bench-5923/cap-2m.md",
         "helper_attribution": "WebKit processes macOS holds the app responsible for (responsibility_get_pid_responsible_for_pid)",
         "helper_processes": [],
         "pid": 8956,
@@ -68,7 +68,7 @@
         "alive": true,
         "app_footprint_bytes": 23020600,
         "bytes": 5000129,
-        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/lectern-bench-5923/cap-5m.md",
+        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/gloss-bench-5923/cap-5m.md",
         "helper_attribution": "WebKit processes macOS holds the app responsible for (responsibility_get_pid_responsible_for_pid)",
         "helper_processes": [],
         "pid": 10930,
@@ -91,7 +91,7 @@
         "alive": true,
         "app_footprint_bytes": 22955136,
         "bytes": 10000376,
-        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/lectern-bench-5923/cap-10m.md",
+        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/gloss-bench-5923/cap-10m.md",
         "helper_attribution": "WebKit processes macOS holds the app responsible for (responsibility_get_pid_responsible_for_pid)",
         "helper_processes": [],
         "pid": 12600,
@@ -114,7 +114,7 @@
         "alive": true,
         "app_footprint_bytes": 27345928,
         "bytes": 20000209,
-        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/lectern-bench-5923/cap-20m.md",
+        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/gloss-bench-5923/cap-20m.md",
         "helper_attribution": "WebKit processes macOS holds the app responsible for (responsibility_get_pid_responsible_for_pid)",
         "helper_processes": [],
         "pid": 14540,
@@ -137,7 +137,7 @@
         "alive": true,
         "app_footprint_bytes": 30590080,
         "bytes": 50000145,
-        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/lectern-bench-5923/cap-50m.md",
+        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/gloss-bench-5923/cap-50m.md",
         "helper_attribution": "WebKit processes macOS holds the app responsible for (responsibility_get_pid_responsible_for_pid)",
         "helper_processes": [],
         "pid": 16450,
@@ -160,7 +160,7 @@
         "alive": true,
         "app_footprint_bytes": 38798464,
         "bytes": 100000098,
-        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/lectern-bench-5923/cap-100m.md",
+        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/gloss-bench-5923/cap-100m.md",
         "helper_attribution": "WebKit processes macOS holds the app responsible for (responsibility_get_pid_responsible_for_pid)",
         "helper_processes": [],
         "pid": 18420,

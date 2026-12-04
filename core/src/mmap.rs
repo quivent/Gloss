@@ -82,11 +82,11 @@ impl Source {
 /// Where clones are made: must be on the same volume as the documents to be
 /// cloned (checked per call), never beside the document itself.
 pub fn snapshot_dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("LECTERN_SNAPSHOT_DIR") {
+    if let Some(d) = std::env::var_os("GLOSS_SNAPSHOT_DIR") {
         return PathBuf::from(d);
     }
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    home.join("Library/Caches/Lectern/snap")
+    home.join("Library/Caches/Gloss/snap")
 }
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);

@@ -1,7 +1,7 @@
-// lectern rpc / subscribe wrappers (SPECIFICATION §2, §6.1).
+// gloss rpc / subscribe wrappers (SPECIFICATION §2, §6.1).
 //
-// Requests are one-shot `lectern rpc --client <id> <method> <json>` runs;
-// events come from one long-lived `lectern subscribe --client <id>` stream.
+// Requests are one-shot `gloss rpc --client <id> <method> <json>` runs;
+// events come from one long-lived `gloss subscribe --client <id>` stream.
 // Nothing here parses Markdown: every structure comes from the core.
 
 import type { EngineInterface } from 'claude-code'
@@ -101,7 +101,7 @@ export type ProgressResult = Progress & {
   sections: { heading: string; level: number; done: number; total: number }[]
 }
 
-/** An error the daemon answered with (`lectern rpc` exit 2). */
+/** An error the daemon answered with (`gloss rpc` exit 2). */
 export class RpcError extends Error {
   readonly kind: string
   readonly code: number
@@ -131,7 +131,7 @@ export async function rpc<T>(
     return JSON.parse(ran.stdout) as T
   }
   let kind = 'E_INTERNAL'
-  let message = (ran.stderr || ran.stdout).trim() || `lectern rpc ${method} exited ${ran.exitCode}`
+  let message = (ran.stderr || ran.stdout).trim() || `gloss rpc ${method} exited ${ran.exitCode}`
   let code = -1
   try {
     const err = JSON.parse(ran.stderr.trim() || ran.stdout.trim()) as {
@@ -157,31 +157,31 @@ export function isUnknownAnchor(err: unknown): boolean {
   return err instanceof RpcError && err.kind === 'E_PROTOCOL' && /anchor/.test(err.message)
 }
 
-/** `lectern --version` answers `lectern 0.1.0 (protocol 1)`. */
+/** `gloss --version` answers `gloss 0.1.0 (protocol 1)`. */
 async function probe($: $, bin: string): Promise<boolean> {
   try {
     const ran = await $.process.run([bin, '--version'], { timeoutMs: 5_000 })
 
-    return ran.exitCode === 0 && /^lectern \S+ \(protocol 1\)/.test(ran.stdout.trim())
+    return ran.exitCode === 0 && /^gloss \S+ \(protocol 1\)/.test(ran.stdout.trim())
   } catch {
     return false
   }
 }
 
 /**
- * The binary: env LECTERN_BIN, then `lectern` on PATH, then the build beside
- * this plugin (../target/release/lectern) and ~/Lectern/target/release/lectern.
+ * The binary: env GLOSS_BIN, then `gloss` on PATH, then the build beside
+ * this plugin (../target/release/gloss) and ~/Gloss/target/release/gloss.
  * Null when none answers: the pane runs in degraded mode.
  */
 export async function findBinary($: $): Promise<string | null> {
-  const fromEnv = await $.env.get('LECTERN_BIN')
+  const fromEnv = await $.env.get('GLOSS_BIN')
   const home = await $.env.get('HOME')
   const root = $.plugin.root.replace(/\/+$/, '')
   const candidates = [
     fromEnv,
-    'lectern',
-    `${root.replace(/\/[^/]+$/, '')}/target/release/lectern`,
-    home === undefined ? undefined : `${home}/Lectern/target/release/lectern`,
+    'gloss',
+    `${root.replace(/\/[^/]+$/, '')}/target/release/gloss`,
+    home === undefined ? undefined : `${home}/Gloss/target/release/gloss`,
   ]
   const seen = new Set<string>()
   for (const bin of candidates) {
@@ -193,11 +193,11 @@ export async function findBinary($: $): Promise<string | null> {
   return null
 }
 
-/** A notification line of `lectern subscribe`. */
+/** A notification line of `gloss subscribe`. */
 export type Notification =
   | { method: 'changed'; params: ChangeSet }
   | { method: 'deleted'; params: { doc: number } }
-  /** Another process (Lectern.app) marked blocks seen. */
+  /** Another process (Gloss.app) marked blocks seen. */
   | { method: 'seen'; params: { doc: number; unseen: number; removed_unseen?: number } }
   | { method: 'moved'; params: { doc: number; path: string } }
 

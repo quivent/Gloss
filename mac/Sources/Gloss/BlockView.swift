@@ -68,7 +68,7 @@ final class BlockTextView: NSTextView {
         let r = lm.boundingRect(forGlyphRange: NSRange(location: g, length: 1), in: tc)
         guard r.insetBy(dx: -3, dy: -3).contains(p) else { return nil }
         let ci = lm.characterIndexForGlyph(at: g)
-        return ci < ts.length ? ts.attribute(.lecternTask, at: ci, effectiveRange: nil) as? String : nil
+        return ci < ts.length ? ts.attribute(.glossTask, at: ci, effectiveRange: nil) as? String : nil
     }
 
     /// A checkbox takes the first click even in a background window: ticking

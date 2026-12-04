@@ -1,22 +1,22 @@
 // swift-tools-version:5.9
-// Lectern for Mac: an AppKit shell over lectern-core (linked in-process, D2).
+// Gloss for Mac: an AppKit shell over gloss-core (linked in-process, D2).
 import PackageDescription
 
 let coreLib = Context.packageDirectory + "/../target/release"
 
 let package = Package(
-    name: "Lectern",
+    name: "Gloss",
     platforms: [.macOS(.v14)],
     targets: [
-        // The C ABI of lectern-core (core/include/lectern.h), exposed as a Clang module.
-        .systemLibrary(name: "CLectern", path: "Sources/CLectern"),
+        // The C ABI of gloss-core (core/include/gloss.h), exposed as a Clang module.
+        .systemLibrary(name: "CGloss", path: "Sources/CGloss"),
         .executableTarget(
-            name: "Lectern",
-            dependencies: ["CLectern"],
-            path: "Sources/Lectern",
+            name: "Gloss",
+            dependencies: ["CGloss"],
+            path: "Sources/Gloss",
             linkerSettings: [
                 .unsafeFlags(["-L", coreLib, "-Xlinker", "-dead_strip"]),
-                .linkedLibrary("lectern_core"),
+                .linkedLibrary("gloss_core"),
                 .linkedFramework("AppKit"),
                 .linkedFramework("ImageIO"),
             ]

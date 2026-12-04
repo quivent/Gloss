@@ -817,7 +817,7 @@ impl Doc {
         out
     }
 
-    /// Front-matter keys Lectern recognises.
+    /// Front-matter keys Gloss recognises.
     pub fn front_matter(&self) -> Vec<(String, String)> {
         let Some(b) = self.blocks.first() else { return Vec::new() };
         if b.kind() != Kind::FrontMatter {
@@ -1082,7 +1082,7 @@ impl Doc {
     fn write_atomic(&self, bytes: &[u8]) -> Result<()> {
         let dir = self.path.parent().ok_or(Error::NotFound)?;
         let name = self.path.file_name().ok_or(Error::NotFound)?.to_string_lossy().into_owned();
-        let tmp = dir.join(format!(".{name}.lectern-{}.tmp", std::process::id()));
+        let tmp = dir.join(format!(".{name}.gloss-{}.tmp", std::process::id()));
         let perms = fs::metadata(&self.real)?.permissions();
         {
             let mut f = fs::File::create(&tmp)?;

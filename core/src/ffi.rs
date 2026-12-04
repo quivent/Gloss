@@ -9,18 +9,18 @@ use std::ffi::{c_char, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
-pub const LECTERN_OK: i32 = 0;
-pub const LECTERN_E_INTERNAL: i32 = -1;
-pub const LECTERN_OPS: u32 = 1;
-pub const LECTERN_SKIP_FRONT_MATTER: u32 = 2;
+pub const GLOSS_OK: i32 = 0;
+pub const GLOSS_E_INTERNAL: i32 = -1;
+pub const GLOSS_OPS: u32 = 1;
+pub const GLOSS_SKIP_FRONT_MATTER: u32 = 2;
 /// Leave `markdown` and `refs` out of the window JSON (images stay with ops).
-pub const LECTERN_NO_TEXT: u32 = 4;
+pub const GLOSS_NO_TEXT: u32 = 4;
 
 /// Per-block metadata for native layout (estimating row heights, mapping
 /// rows to ids) without fetching text.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-pub struct LecternBlockInfo {
+pub struct GlossBlockInfo {
     pub id: u32,
     pub len: u32,
     pub kind: u8,
@@ -33,13 +33,13 @@ pub struct LecternBlockInfo {
     pub _pad: [u8; 3],
 }
 
-pub struct LecternDoc {
+pub struct GlossDoc {
     doc: Doc,
     out: Vec<u8>,
 }
 
 #[repr(C)]
-pub struct LecternStr {
+pub struct GlossStr {
     pub ptr: *const u8,
     pub len: usize,
 }
@@ -49,14 +49,14 @@ fn code(e: &Error) -> i32 {
 }
 
 fn guard<F: FnOnce() -> i32>(f: F) -> i32 {
-    catch_unwind(AssertUnwindSafe(f)).unwrap_or(LECTERN_E_INTERNAL)
+    catch_unwind(AssertUnwindSafe(f)).unwrap_or(GLOSS_E_INTERNAL)
 }
 
 /// # Safety
 /// `out` must be valid for writes when non-null.
-unsafe fn put(out: *mut LecternStr, bytes: &[u8]) {
+unsafe fn put(out: *mut GlossStr, bytes: &[u8]) {
     if !out.is_null() {
-        // SAFETY: caller guarantees `out` points to writable LecternStr.
+        // SAFETY: caller guarantees `out` points to writable GlossStr.
         unsafe {
             (*out).ptr = bytes.as_ptr();
             (*out).len = bytes.len();
@@ -67,7 +67,7 @@ unsafe fn put(out: *mut LecternStr, bytes: &[u8]) {
 /// # Safety
 /// `path` must be a NUL-terminated string; `out` a valid pointer.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_open(path: *const c_char, out: *mut *mut LecternDoc) -> i32 {
+pub unsafe extern "C" fn gloss_open(path: *const c_char, out: *mut *mut GlossDoc) -> i32 {
     guard(|| {
         if path.is_null() || out.is_null() {
             return code(&Error::Protocol("null argument".into()));
@@ -77,10 +77,10 @@ pub unsafe extern "C" fn lectern_open(path: *const c_char, out: *mut *mut Lecter
         let Ok(s) = p.to_str() else { return code(&Error::NotUtf8Path) };
         match Doc::open(Path::new(s)) {
             Ok(doc) => {
-                let h = Box::new(LecternDoc { doc, out: Vec::new() });
+                let h = Box::new(GlossDoc { doc, out: Vec::new() });
                 // SAFETY: checked non-null.
                 unsafe { *out = Box::into_raw(h) };
-                LECTERN_OK
+                GLOSS_OK
             }
             Err(e) => code(&e),
         }
@@ -88,24 +88,24 @@ pub unsafe extern "C" fn lectern_open(path: *const c_char, out: *mut *mut Lecter
 }
 
 /// # Safety
-/// `d` must come from `lectern_open` and not be closed.
+/// `d` must come from `gloss_open` and not be closed.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_close(d: *mut LecternDoc) {
+pub unsafe extern "C" fn gloss_close(d: *mut GlossDoc) {
     if !d.is_null() {
         let _ = catch_unwind(AssertUnwindSafe(|| {
-            // SAFETY: `d` was created by Box::into_raw in lectern_open.
+            // SAFETY: `d` was created by Box::into_raw in gloss_open.
             drop(unsafe { Box::from_raw(d) });
         }));
     }
 }
 
 /// Runs `f` on the handle and stores its JSON output in the handle.
-unsafe fn with_json(d: *mut LecternDoc, out: *mut LecternStr, f: impl FnOnce(&mut Doc) -> Result<Option<serde_json::Value>, Error>) -> i32 {
+unsafe fn with_json(d: *mut GlossDoc, out: *mut GlossStr, f: impl FnOnce(&mut Doc) -> Result<Option<serde_json::Value>, Error>) -> i32 {
     guard(|| {
         if d.is_null() {
             return code(&Error::Protocol("null handle".into()));
         }
-        // SAFETY: non-null handle from lectern_open, used by one thread at a time.
+        // SAFETY: non-null handle from gloss_open, used by one thread at a time.
         let h = unsafe { &mut *d };
         match f(&mut h.doc) {
             Ok(v) => {
@@ -115,7 +115,7 @@ unsafe fn with_json(d: *mut LecternDoc, out: *mut LecternStr, f: impl FnOnce(&mu
                 };
                 // SAFETY: out validity is the caller's contract.
                 unsafe { put(out, &h.out) };
-                LECTERN_OK
+                GLOSS_OK
             }
             Err(e) => code(&e),
         }
@@ -125,7 +125,7 @@ unsafe fn with_json(d: *mut LecternDoc, out: *mut LecternStr, f: impl FnOnce(&mu
 /// # Safety
 /// Valid handle; `out` valid or null.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_refresh(d: *mut LecternDoc, out: *mut LecternStr) -> i32 {
+pub unsafe extern "C" fn gloss_refresh(d: *mut GlossDoc, out: *mut GlossStr) -> i32 {
     // SAFETY: forwarded contract.
     unsafe { with_json(d, out, |doc| Ok(doc.refresh()?.map(|cs| api::changeset_with_meta(0, &cs, doc)))) }
 }
@@ -133,25 +133,25 @@ pub unsafe extern "C" fn lectern_refresh(d: *mut LecternDoc, out: *mut LecternSt
 /// # Safety
 /// Valid handle.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_block_count(d: *const LecternDoc) -> usize {
+pub unsafe extern "C" fn gloss_block_count(d: *const GlossDoc) -> usize {
     if d.is_null() {
         return 0;
     }
-    // SAFETY: non-null handle from lectern_open.
+    // SAFETY: non-null handle from gloss_open.
     catch_unwind(AssertUnwindSafe(|| unsafe { (*d).doc.blocks().len() })).unwrap_or(0)
 }
 
 /// # Safety
 /// Valid handle; `anchor` NUL-terminated or null (top); `out` valid.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_window(
-    d: *mut LecternDoc,
+pub unsafe extern "C" fn gloss_window(
+    d: *mut GlossDoc,
     anchor: *const c_char,
     before: u32,
     after: u32,
     max_bytes: u32,
     flags: u32,
-    out: *mut LecternStr,
+    out: *mut GlossStr,
 ) -> i32 {
     let a = if anchor.is_null() {
         Ok(Anchor::Top)
@@ -170,9 +170,9 @@ pub unsafe extern "C" fn lectern_window(
                 before: before as usize,
                 after: after as usize,
                 max_bytes: if max_bytes == 0 { 60_000 } else { max_bytes as usize },
-                ops: flags & LECTERN_OPS != 0,
-                skip_front_matter: flags & LECTERN_SKIP_FRONT_MATTER != 0,
-                no_text: flags & LECTERN_NO_TEXT != 0,
+                ops: flags & GLOSS_OPS != 0,
+                skip_front_matter: flags & GLOSS_SKIP_FRONT_MATTER != 0,
+                no_text: flags & GLOSS_NO_TEXT != 0,
                 file_links: false,
                 fold: Vec::new(),
             };
@@ -184,7 +184,7 @@ pub unsafe extern "C" fn lectern_window(
 /// # Safety
 /// Valid handle; `out` valid. The bytes are borrowed from the snapshot.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_block_source(d: *const LecternDoc, id: u32, out: *mut LecternStr) -> i32 {
+pub unsafe extern "C" fn gloss_block_source(d: *const GlossDoc, id: u32, out: *mut GlossStr) -> i32 {
     guard(|| {
         if d.is_null() {
             return code(&Error::Protocol("null handle".into()));
@@ -196,7 +196,7 @@ pub unsafe extern "C" fn lectern_block_source(d: *const LecternDoc, id: u32, out
                 let b = doc.blocks()[i];
                 // SAFETY: out validity is the caller's contract.
                 unsafe { put(out, doc.block_bytes(&b)) };
-                LECTERN_OK
+                GLOSS_OK
             }
             None => code(&Error::BadAnchor),
         }
@@ -206,7 +206,7 @@ pub unsafe extern "C" fn lectern_block_source(d: *const LecternDoc, id: u32, out
 /// # Safety
 /// Valid handle; `out` valid.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_summary(d: *mut LecternDoc, out: *mut LecternStr) -> i32 {
+pub unsafe extern "C" fn gloss_summary(d: *mut GlossDoc, out: *mut GlossStr) -> i32 {
     // SAFETY: forwarded contract.
     unsafe { with_json(d, out, |doc| Ok(Some(api::summary(0, doc)))) }
 }
@@ -214,7 +214,7 @@ pub unsafe extern "C" fn lectern_summary(d: *mut LecternDoc, out: *mut LecternSt
 /// # Safety
 /// Valid handle; `out` valid.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_outline(d: *mut LecternDoc, depth: u32, out: *mut LecternStr) -> i32 {
+pub unsafe extern "C" fn gloss_outline(d: *mut GlossDoc, depth: u32, out: *mut GlossStr) -> i32 {
     // SAFETY: forwarded contract.
     unsafe { with_json(d, out, |doc| Ok(Some(api::outline(doc, depth.min(6) as u8)))) }
 }
@@ -222,7 +222,7 @@ pub unsafe extern "C" fn lectern_outline(d: *mut LecternDoc, depth: u32, out: *m
 /// # Safety
 /// Valid handle; `out` valid.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_progress(d: *mut LecternDoc, out: *mut LecternStr) -> i32 {
+pub unsafe extern "C" fn gloss_progress(d: *mut GlossDoc, out: *mut GlossStr) -> i32 {
     // SAFETY: forwarded contract.
     unsafe { with_json(d, out, |doc| Ok(Some(api::progress(doc)))) }
 }
@@ -230,7 +230,7 @@ pub unsafe extern "C" fn lectern_progress(d: *mut LecternDoc, out: *mut LecternS
 /// # Safety
 /// Valid handle; `query` NUL-terminated; `out` valid.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_search(d: *mut LecternDoc, query: *const c_char, limit: u32, out: *mut LecternStr) -> i32 {
+pub unsafe extern "C" fn gloss_search(d: *mut GlossDoc, query: *const c_char, limit: u32, out: *mut GlossStr) -> i32 {
     if query.is_null() {
         return code(&Error::Protocol("null query".into()));
     }
@@ -243,7 +243,7 @@ pub unsafe extern "C" fn lectern_search(d: *mut LecternDoc, query: *const c_char
 /// # Safety
 /// Valid handle; `out` valid or null.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_toggle_task(d: *mut LecternDoc, id: u32, item: u32, done: bool, expect_version: u64, out: *mut LecternStr) -> i32 {
+pub unsafe extern "C" fn gloss_toggle_task(d: *mut GlossDoc, id: u32, item: u32, done: bool, expect_version: u64, out: *mut GlossStr) -> i32 {
     // SAFETY: forwarded contract.
     unsafe { with_json(d, out, |doc| { let cs = doc.toggle_task(id, item as usize, done, expect_version)?; Ok(Some(api::changeset_with_meta(0, &cs, doc))) }) }
 }
@@ -252,9 +252,9 @@ pub unsafe extern "C" fn lectern_toggle_task(d: *mut LecternDoc, id: u32, item: 
 /// # Safety
 /// Valid handle; `ids` valid for `n` reads when non-null.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_seen(d: *mut LecternDoc, ids: *const u32, n: usize) -> i64 {
+pub unsafe extern "C" fn gloss_seen(d: *mut GlossDoc, ids: *const u32, n: usize) -> i64 {
     if d.is_null() {
-        return LECTERN_E_INTERNAL as i64;
+        return GLOSS_E_INTERNAL as i64;
     }
     catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: non-null handle; ids valid for n when non-null.
@@ -262,7 +262,7 @@ pub unsafe extern "C" fn lectern_seen(d: *mut LecternDoc, ids: *const u32, n: us
         let list = if ids.is_null() { None } else { Some(unsafe { std::slice::from_raw_parts(ids, n) }) };
         h.doc.mark_seen(list) as i64
     }))
-    .unwrap_or(LECTERN_E_INTERNAL as i64)
+    .unwrap_or(GLOSS_E_INTERNAL as i64)
 }
 
 /// Picks up seen marks other processes recorded. Returns the number of
@@ -270,12 +270,12 @@ pub unsafe extern "C" fn lectern_seen(d: *mut LecternDoc, ids: *const u32, n: us
 /// # Safety
 /// Valid handle.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_sync_seen(d: *mut LecternDoc) -> i64 {
+pub unsafe extern "C" fn gloss_sync_seen(d: *mut GlossDoc) -> i64 {
     if d.is_null() {
         return -1;
     }
     catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: non-null handle from lectern_open, one thread at a time.
+        // SAFETY: non-null handle from gloss_open, one thread at a time.
         let h = unsafe { &mut *d };
         if h.doc.sync_seen() { h.doc.unseen() as i64 } else { -1 }
     }))
@@ -285,7 +285,7 @@ pub unsafe extern "C" fn lectern_sync_seen(d: *mut LecternDoc) -> i64 {
 /// # Safety
 /// Valid handle.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_version(d: *const LecternDoc) -> u64 {
+pub unsafe extern "C" fn gloss_version(d: *const GlossDoc) -> u64 {
     if d.is_null() {
         return 0;
     }
@@ -297,7 +297,7 @@ pub unsafe extern "C" fn lectern_version(d: *const LecternDoc) -> u64 {
 /// # Safety
 /// Valid handle; `out` valid for `cap` writes.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_blocks(d: *const LecternDoc, start: usize, out: *mut LecternBlockInfo, cap: usize) -> usize {
+pub unsafe extern "C" fn gloss_blocks(d: *const GlossDoc, start: usize, out: *mut GlossBlockInfo, cap: usize) -> usize {
     if d.is_null() || out.is_null() {
         return 0;
     }
@@ -310,7 +310,7 @@ pub unsafe extern "C" fn lectern_blocks(d: *const LecternDoc, start: usize, out:
         for k in 0..n {
             let b = &src[start + k];
             let (dn, tt) = doc.tasks_of(b);
-            dst[k] = LecternBlockInfo {
+            dst[k] = GlossBlockInfo {
                 id: b.id,
                 len: b.len,
                 kind: b.kind,
@@ -332,7 +332,7 @@ pub unsafe extern "C" fn lectern_blocks(d: *const LecternDoc, start: usize, out:
 /// # Safety
 /// Valid handle; `anchor` NUL-terminated.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_resolve(d: *const LecternDoc, anchor: *const c_char) -> i64 {
+pub unsafe extern "C" fn gloss_resolve(d: *const GlossDoc, anchor: *const c_char) -> i64 {
     if d.is_null() || anchor.is_null() {
         return -1;
     }
@@ -353,7 +353,7 @@ pub unsafe extern "C" fn lectern_resolve(d: *const LecternDoc, anchor: *const c_
 /// # Safety
 /// Valid handle.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_find(d: *const LecternDoc, id: u32) -> i64 {
+pub unsafe extern "C" fn gloss_find(d: *const GlossDoc, id: u32) -> i64 {
     if d.is_null() {
         return -1;
     }
@@ -364,7 +364,7 @@ pub unsafe extern "C" fn lectern_find(d: *const LecternDoc, id: u32) -> i64 {
 /// # Safety
 /// Valid handle; `key`/`value` NUL-terminated; `out` valid or null.
 #[no_mangle]
-pub unsafe extern "C" fn lectern_set_status(d: *mut LecternDoc, key: *const c_char, value: *const c_char, expect_version: u64, out: *mut LecternStr) -> i32 {
+pub unsafe extern "C" fn gloss_set_status(d: *mut GlossDoc, key: *const c_char, value: *const c_char, expect_version: u64, out: *mut GlossStr) -> i32 {
     if key.is_null() || value.is_null() {
         return code(&Error::Protocol("null argument".into()));
     }
@@ -376,7 +376,7 @@ pub unsafe extern "C" fn lectern_set_status(d: *mut LecternDoc, key: *const c_ch
 }
 
 #[no_mangle]
-pub extern "C" fn lectern_error_message(code: i32) -> *const c_char {
+pub extern "C" fn gloss_error_message(code: i32) -> *const c_char {
     let s: &'static [u8] = match code {
         0 => b"ok\0",
         -1 => b"E_INTERNAL: internal error\0",

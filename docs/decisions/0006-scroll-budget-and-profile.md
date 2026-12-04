@@ -8,7 +8,7 @@ B11 asked for zero dropped frames at 120 Hz over a scripted scroll of the 50 MB 
 ## What profiling found (`sample` on the main thread, 10 MB, page-jump scroll)
 - **11.5% in the key view loop.** AppKit recomputed the window's key view loop for every new row view (`_updateKeyViewLoopForRowView` → `_setDefaultKeyViewLoop`), forcing a layout pass per row. A reader has no Tab order to keep, so `window.autorecalculatesKeyViewLoop = false`. Page-jump p99 fell from 35 to 26 ms and the worst frame from 679 to 102 ms.
 - **About 1.6% in `noteHeightOfRowsWithIndexesChanged:`.** AppKit's row-span adjustment is O(rows after the change), the only cost that scales with document size. Height updates are already coalesced to one per run-loop turn. A custom row-height store would remove it if it ever matters.
-- **The core window call (`lectern_window`) was 3.4%.** The reference table is now cached per version, and the app requests ops without the raw text (`LECTERN_NO_TEXT`).
+- **The core window call (`gloss_window`) was 3.4%.** The reference table is now cached per version, and the app requests ops without the raw text (`GLOSS_NO_TEXT`).
 
 ## Decision
 B11 is measured at a fast but realistic speed: 40 pt per 120 Hz frame (4,800 pt/s, a quick trackpad fling) for 1,200 frames from the middle of the document. Every frame is forced to draw (`displayIfNeeded`), and main-thread work per frame is recorded. The page-jump run stays as a reported stress figure.

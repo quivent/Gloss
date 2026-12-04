@@ -4,17 +4,17 @@ import type { On } from 'claude-code'
 import type { Doc } from '../types'
 
 // Nothing sits beneath the plugin in a test: the hooks below stand for the
-// engine and for the `lectern` binary (one-shot `rpc`, the `subscribe` stream).
+// engine and for the `gloss` binary (one-shot `rpc`, the `subscribe` stream).
 
-const BIN = '/opt/lectern/bin/lectern'
+const BIN = '/opt/gloss/bin/gloss'
 const CWD = '/work'
 const PATH = '/work/docs/plan.md'
 const DOC = 7
 
 const PANE = {
-  plugin: 'lectern',
+  plugin: 'gloss',
   component: 'Pane',
-  requestId: 'lectern',
+  requestId: 'gloss',
   props: {
     title: 'Migration plan',
     isFocused: true,
@@ -92,7 +92,7 @@ function engine(on: On, env: Record<string, string>) {
   on('session.id', () => ({ value: 'session-1' }))
   on('session.cwd', () => ({ value: CWD }))
   on('command.register', (_, e) => ({ value: { command: e.name } }))
-  on('tool.register', (_, e) => ({ value: { tool: `mcp__lectern__${e.name}` } }))
+  on('tool.register', (_, e) => ({ value: { tool: `mcp__gloss__${e.name}` } }))
   on('ui.open', (_, e) => {
     opened.push({ id: e.id, title: e.title })
 
@@ -111,8 +111,8 @@ function engine(on: On, env: Record<string, string>) {
   return { clock, toasts, opened, placement }
 }
 
-/** A `lectern` that answers from memory, and its notification stream. */
-function lectern(on: On, opts: { toggle?: 'stale'; changed?: string[] } = {}) {
+/** A `gloss` that answers from memory, and its notification stream. */
+function gloss(on: On, opts: { toggle?: 'stale'; changed?: string[] } = {}) {
   const calls: Call[] = []
   const queue: string[] = []
   // What the fake daemon knows of the file: `open` answers it, a change moves it.
@@ -124,13 +124,13 @@ function lectern(on: On, opts: { toggle?: 'stale'; changed?: string[] } = {}) {
 
   on('process.run', (_, e) => {
     const [bin, cmd, ...rest] = e.argv
-    // Opening a file outside Lectern (the default app, or an editor at a line).
+    // Opening a file outside Gloss (the default app, or an editor at a line).
     if (bin === 'open' || bin?.endsWith('/code') === true) {
       calls.push({ method: 'exec', params: { argv: e.argv } })
       return { value: ran('') }
     }
     if (bin !== BIN) return { deny: `${bin}: not found` }
-    if (cmd === '--version') return { value: ran('lectern 0.1.0 (protocol 1)\n') }
+    if (cmd === '--version') return { value: ran('gloss 0.1.0 (protocol 1)\n') }
     if (cmd === 'open') {
       calls.push({ method: 'app', params: { argv: e.argv } })
       return { value: ran('') }
@@ -181,7 +181,7 @@ function lectern(on: On, opts: { toggle?: 'stale'; changed?: string[] } = {}) {
     }
   })
 
-  // Each run of `lectern subscribe` hands up what is queued and ends; the
+  // Each run of `gloss subscribe` hands up what is queued and ends; the
   // plugin starts it again after its backoff, which the mocked clock holds
   // until the test advances it. (A stream held open would keep the test's
   // event loop from settling.)
@@ -213,7 +213,7 @@ function lectern(on: On, opts: { toggle?: 'stale'; changed?: string[] } = {}) {
 function stateOf(on: On) {
   const last = new Map<string, unknown>()
   const docs: (Doc | null)[] = []
-  on('state.set', { plugin: 'lectern' }, (_, e, next) => {
+  on('state.set', { plugin: 'gloss' }, (_, e, next) => {
     const value = (e.value as { value?: unknown } | undefined)?.value
     last.set(e.key, value)
     if (e.key === 'doc') docs.push(value as Doc | null)
@@ -235,14 +235,14 @@ const changeSet = (over: Record<string, unknown>) => ({
 })
 
 test('present opens the pane and records a report; unplaced it raises a toast', async ($, on) => {
-  const eng = engine(on, { LECTERN_BIN: BIN })
+  const eng = engine(on, { GLOSS_BIN: BIN })
   const st = stateOf(on)
-  const bin = lectern(on)
+  const bin = gloss(on)
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
 
-  const shown = await $.tool.call({ tool: 'mcp__lectern__present', path: 'docs/plan.md' })
+  const shown = await $.tool.call({ tool: 'mcp__gloss__present', path: 'docs/plan.md' })
   expect(JSON.parse(String(shown.result))).toMatchObject({ opened: true, placed: true, blocks: 4, progress: { done: 1, total: 2 } })
-  expect(eng.opened).toContainEqual({ id: 'lectern', title: 'Migration plan' })
+  expect(eng.opened).toContainEqual({ id: 'gloss', title: 'Migration plan' })
   expect(bin.calls.map(c => c.method)).toContain('subscribe')
   expect((st.doc())?.path).toBe(PATH)
 
@@ -254,18 +254,18 @@ test('present opens the pane and records a report; unplaced it raises a toast', 
   }
 
   eng.placement.isPlaced = false
-  const waiting = await $.tool.call({ tool: 'mcp__lectern__present', path: PATH, title: 'Plan v2' })
+  const waiting = await $.tool.call({ tool: 'mcp__gloss__present', path: PATH, title: 'Plan v2' })
   expect(JSON.parse(String(waiting.result))).toMatchObject({ opened: true, placed: false })
-  expect(eng.toasts).toContain('Report ready: Plan v2 · /lectern to view')
+  expect(eng.toasts).toContain('Report ready: Plan v2 · /gloss to view')
   expect(st.reports().map(r => r.title)).toEqual(['Plan v2', 'Migration plan'])
 })
 
 test('a ChangeSet notification updates the doc state and the header', async ($, on) => {
-  const eng = engine(on, { LECTERN_BIN: BIN })
+  const eng = engine(on, { GLOSS_BIN: BIN })
   const st = stateOf(on)
-  const bin = lectern(on)
+  const bin = gloss(on)
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__lectern__present', path: PATH })
+  await $.tool.call({ tool: 'mcp__gloss__present', path: PATH })
 
   bin.notify('changed', changeSet({ meta: { title: 'Migration plan v2', status: 'done' } }))
   await eng.clock.advance(60_000)
@@ -283,17 +283,17 @@ test('a ChangeSet notification updates the doc state and the header', async ($, 
 })
 
 test('follow moves the anchor to the focus or the tail; without it the anchor stays', async ($, on) => {
-  const eng = engine(on, { LECTERN_BIN: BIN })
+  const eng = engine(on, { GLOSS_BIN: BIN })
   const st = stateOf(on)
-  const bin = lectern(on)
+  const bin = gloss(on)
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__lectern__present', path: PATH, anchor: 'b-head' })
+  await $.tool.call({ tool: 'mcp__gloss__present', path: PATH, anchor: 'b-head' })
 
   bin.notify('changed', changeSet({ focus: 'b-new' }))
   await eng.clock.advance(60_000)
   expect((st.doc())?.anchor).toBe('b-head')
 
-  await $.command.run({ command: 'lectern', args: 'follow', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 160 } })
+  await $.command.run({ command: 'gloss', args: 'follow', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 160 } })
   bin.notify('changed', changeSet({ version: 3, focus: 'b-new' }))
   await eng.clock.advance(60_000)
   expect((st.doc())?.anchor).toBe('b-new')
@@ -304,11 +304,11 @@ test('follow moves the anchor to the focus or the tail; without it the anchor st
 })
 
 test('a task pressed against a stale version refreshes and shows a toast', async ($, on) => {
-  const eng = engine(on, { LECTERN_BIN: BIN })
+  const eng = engine(on, { GLOSS_BIN: BIN })
   const st = stateOf(on)
-  const bin = lectern(on, { toggle: 'stale' })
+  const bin = gloss(on, { toggle: 'stale' })
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__lectern__present', path: PATH })
+  await $.tool.call({ tool: 'mcp__gloss__present', path: PATH })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tasks' })
@@ -329,27 +329,27 @@ test('without the binary the pane is a basic view and the tools deny', async ($,
   on('fs.read', () => ({ value: '# Plan\n\nThe first paragraph.\n\n- [ ] a task\n' }))
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
 
-  const shown = await $.tool.call({ tool: 'mcp__lectern__present', path: 'docs/plan.md' })
+  const shown = await $.tool.call({ tool: 'mcp__gloss__present', path: 'docs/plan.md' })
   expect(JSON.parse(String(shown.result))).toMatchObject({ opened: true, placed: true })
-  expect(eng.opened.at(-1)?.id).toBe('lectern')
+  expect(eng.opened.at(-1)?.id).toBe('gloss')
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect(await ui.find({ type: 'Text', text: 'plan.md · basic view (lectern not installed)' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'plan.md · basic view (gloss not installed)' })).toBeDefined()
   expect((await ui.find({ key: 'body' }))?.text).toContain('The first paragraph.')
   expect(await ui.find({ key: 'tasks' })).toBeUndefined()
   await ui.unmount()
 
-  const progress = await $.tool.call({ tool: 'mcp__lectern__progress', path: PATH })
-  expect(JSON.stringify(progress)).toContain('lectern binary not installed')
+  const progress = await $.tool.call({ tool: 'mcp__gloss__progress', path: PATH })
+  expect(JSON.stringify(progress)).toContain('gloss binary not installed')
 })
 
 test('an edit of the open file refreshes the pane; the outline moves the anchor', async ($, on) => {
-  const eng = engine(on, { LECTERN_BIN: BIN })
+  const eng = engine(on, { GLOSS_BIN: BIN })
   const st = stateOf(on)
-  const bin = lectern(on)
+  const bin = gloss(on)
   on('tool.call', { tool: 'Write' }, () => ({ result: {} }))
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__lectern__present', path: PATH })
+  await $.tool.call({ tool: 'mcp__gloss__present', path: PATH })
 
   await $.tool.call({ tool: 'Write', file_path: PATH, content: '# changed' })
   expect(bin.calls.map(c => c.method)).toContain('refresh')
@@ -376,10 +376,10 @@ test('an edit of the open file refreshes the pane; the outline moves the anchor'
 })
 
 test('a relative .md link is pressable and opens in the pane; other links are left to the surface', async ($, on) => {
-  engine(on, { LECTERN_BIN: BIN })
-  const bin = lectern(on)
+  engine(on, { GLOSS_BIN: BIN })
+  const bin = gloss(on)
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__lectern__present', path: PATH })
+  await $.tool.call({ tool: 'mcp__gloss__present', path: PATH })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const body = await ui.find({ key: 'body:b-para' })
@@ -391,10 +391,10 @@ test('a relative .md link is pressable and opens in the pane; other links are le
 })
 
 test('the body asks the core for file links without front matter, and draws each image at its block', async ($, on) => {
-  engine(on, { LECTERN_BIN: BIN })
-  const bin = lectern(on)
+  engine(on, { GLOSS_BIN: BIN })
+  const bin = gloss(on)
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__lectern__present', path: PATH })
+  await $.tool.call({ tool: 'mcp__gloss__present', path: PATH })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const asked = bin.calls.filter(c => c.method === 'window').at(-1)?.params
@@ -413,11 +413,11 @@ test('the body asks the core for file links without front matter, and draws each
 })
 
 test('next change walks the block list without markdown', async ($, on) => {
-  engine(on, { LECTERN_BIN: BIN })
+  engine(on, { GLOSS_BIN: BIN })
   const st = stateOf(on)
-  const bin = lectern(on, { changed: ['b-para'] })
+  const bin = gloss(on, { changed: ['b-para'] })
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__lectern__present', path: PATH, anchor: 'b-head' })
+  await $.tool.call({ tool: 'mcp__gloss__present', path: PATH, anchor: 'b-head' })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'next' })
@@ -428,11 +428,11 @@ test('next change walks the block list without markdown', async ($, on) => {
 })
 
 test('only blocks fully on screen are marked seen (never ones below the fold)', async ($, on) => {
-  const eng = engine(on, { LECTERN_BIN: BIN })
+  const eng = engine(on, { GLOSS_BIN: BIN })
   // The last block (b-para) is changed; the pane shows 3 body rows, then 20.
-  const bin = lectern(on, { changed: ['b-para'] })
+  const bin = gloss(on, { changed: ['b-para'] })
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__lectern__present', path: PATH })
+  await $.tool.call({ tool: 'mcp__gloss__present', path: PATH })
 
   const small = await $.ui.mount({ ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows: 3 } }, surface: 'terminal' })
   await eng.clock.advance(1_500)
@@ -447,12 +447,12 @@ test('only blocks fully on screen are marked seen (never ones below the fold)', 
   expect(seen[0]?.params.blocks).toEqual(['b-para'])
 })
 
-test('marks from Lectern.app arrive as seen notifications; removals show until seen', async ($, on) => {
-  const eng = engine(on, { LECTERN_BIN: BIN })
+test('marks from Gloss.app arrive as seen notifications; removals show until seen', async ($, on) => {
+  const eng = engine(on, { GLOSS_BIN: BIN })
   const st = stateOf(on)
-  const bin = lectern(on)
+  const bin = gloss(on)
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__lectern__present', path: PATH })
+  await $.tool.call({ tool: 'mcp__gloss__present', path: PATH })
 
   bin.notify('changed', changeSet({ removed: ['b-old1', 'b-old2'], removed_unseen: 2 }))
   await eng.clock.advance(60_000)
@@ -467,11 +467,11 @@ test('marks from Lectern.app arrive as seen notifications; removals show until s
 })
 
 test('j pages down past the window, find searches the document, a #heading link moves the anchor', async ($, on) => {
-  const eng = engine(on, { LECTERN_BIN: BIN })
+  const eng = engine(on, { GLOSS_BIN: BIN })
   const st = stateOf(on)
-  const bin = lectern(on)
+  const bin = gloss(on)
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__lectern__present', path: PATH })
+  await $.tool.call({ tool: 'mcp__gloss__present', path: PATH })
 
   // A short pane: the heading and the list fit, so j anchors on the next block.
   const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows: 5 } }, surface: 'terminal' })
@@ -481,8 +481,8 @@ test('j pages down past the window, find searches the document, a #heading link 
   expect(['b-list', 'b-img', 'b-para']).toContain(st.doc()?.anchor)
   await ui.unmount()
 
-  // /lectern find runs the core search and shows the hits; a hit jumps there.
-  const r = await $.command.run({ command: 'lectern', args: 'find next', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 160 } })
+  // /gloss find runs the core search and shows the hits; a hit jumps there.
+  const r = await $.command.run({ command: 'gloss', args: 'find next', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 160 } })
   expect(String(r.text)).toContain('1 match')
   expect(bin.calls.find(c => c.method === 'search')?.params.query).toBe('next')
   const found = await $.ui.mount({ ...PANE, surface: 'terminal' })
@@ -499,10 +499,10 @@ test('j pages down past the window, find searches the document, a #heading link 
   await body.unmount()
 })
 
-test('z folds the top heading through the core; c copies and q quotes the top block; /lectern app opens at the anchor', async ($, on) => {
-  const eng = engine(on, { LECTERN_BIN: BIN })
+test('z folds the top heading through the core; c copies and q quotes the top block; /gloss app opens at the anchor', async ($, on) => {
+  const eng = engine(on, { GLOSS_BIN: BIN })
   const st = stateOf(on)
-  const bin = lectern(on)
+  const bin = gloss(on)
   const copied: string[] = []
   const filled: string[] = []
   on('ui.copy', (_, e) => {
@@ -514,7 +514,7 @@ test('z folds the top heading through the core; c copies and q quotes the top bl
     return { isFilled: true as const }
   })
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__lectern__present', path: PATH })
+  await $.tool.call({ tool: 'mcp__gloss__present', path: PATH })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'fold' })
@@ -533,7 +533,7 @@ test('z folds the top heading through the core; c copies and q quotes the top bl
   expect(filled[0]).toContain('#b-head)')
   await folded.unmount()
 
-  const r = await $.command.run({ command: 'lectern', args: 'unfold', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 160 } })
+  const r = await $.command.run({ command: 'gloss', args: 'unfold', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 160 } })
   expect(String(r.text)).toContain('1 section unfolded')
   expect(st.doc()?.folds).toEqual([])
 
@@ -542,16 +542,16 @@ test('z folds the top heading through the core; c copies and q quotes the top bl
     await u.unmount()
   })
   await eng.clock.advance(100)
-  await $.command.run({ command: 'lectern', args: 'app', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 160 } })
+  await $.command.run({ command: 'gloss', args: 'app', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 160 } })
   const app = bin.calls.find(c => c.method === 'app')
   expect(app?.params.argv).toContain('--anchor')
 })
 
-test('a link to a source file with a line opens the file outside Lectern', async ($, on) => {
-  const eng = engine(on, { LECTERN_BIN: BIN })
-  const bin = lectern(on)
+test('a link to a source file with a line opens the file outside Gloss', async ($, on) => {
+  const eng = engine(on, { GLOSS_BIN: BIN })
+  const bin = gloss(on)
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'mcp__lectern__present', path: PATH })
+  await $.tool.call({ tool: 'mcp__gloss__present', path: PATH })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'body:b-para', link: { href: 'file:///work/docs/other.md' } })
   await eng.clock.advance(100)

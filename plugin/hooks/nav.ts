@@ -4,7 +4,7 @@
 
 import type { EngineInterface } from 'claude-code'
 
-import { docAtom, docName, fetchWindow, foldsOf, getDoc, onDoc, openPath, saveFolds, setAnchor, setView } from './lectern'
+import { docAtom, docName, fetchWindow, foldsOf, getDoc, onDoc, openPath, saveFolds, setAnchor, setView } from './gloss'
 import { pathOfFileUrl } from './rpc'
 import type { WindowResult } from './rpc'
 
@@ -148,7 +148,7 @@ export async function openInEditor($: $, rawPath: string, href: string): Promise
   }
   const argv = editor !== undefined && line !== undefined ? [editor, '-g', `${path}:${line}`] : ['open', path]
   const ran = await $.process.run(argv, { timeoutMs: 10_000 })
-  if (ran.exitCode !== 0) $.ui.toast(`lectern: could not open ${path}`)
+  if (ran.exitCode !== 0) $.ui.toast(`gloss: could not open ${path}`)
 }
 
 // ---------------------------------------------------------------- folding, copy, quote
@@ -160,7 +160,7 @@ export async function toggleFold($: $): Promise<string | undefined> {
   const w = await fetchWindow($, d, geometry.rows, false)
   const head = w.blocks.find(b => b.kind === 'heading')
   if (head === undefined) {
-    $.ui.toast('lectern: no heading in view to fold')
+    $.ui.toast('gloss: no heading in view to fold')
     return undefined
   }
   const set = foldsOf(d.doc)
@@ -195,7 +195,7 @@ export async function copyBlock($: $): Promise<void> {
   const b = await topBlock($)
   if (b === undefined) return
   const r = await $.ui.copy({ text: b.text })
-  $.ui.toast(r.isCopied ? 'lectern: block copied' : `lectern: copy failed (${r.reason})`)
+  $.ui.toast(r.isCopied ? 'gloss: block copied' : `gloss: copy failed (${r.reason})`)
 }
 
 /** Puts the block at the top of the view into the prompt as a quote, with where it came from. */

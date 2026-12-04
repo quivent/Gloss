@@ -4,7 +4,7 @@
 - Machine: Mac16,1 (Apple M4)
 - OS: macOS 15.7.5
 - Commit: uncommitted
-- Command: `target/release/lectern-bench core --quick --daemon`
+- Command: `target/release/gloss-bench core --quick --daemon`
 
 ```json
 {

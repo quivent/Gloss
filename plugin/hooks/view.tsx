@@ -34,7 +34,7 @@ export type HeaderInfo = {
 
 /** `name · status · done/total · ● n changed · follow` */
 export function headerText(name: string, info: HeaderInfo): string {
-  if (info.isDegraded) return `${name} · basic view (lectern not installed)`
+  if (info.isDegraded) return `${name} · basic view (gloss not installed)`
   const { doc } = info
   const parts = [name]
   if (doc.status !== undefined && doc.status !== '') parts.push(doc.status)
@@ -228,7 +228,7 @@ export async function DocumentBody($: $, els: Els, b: DocBody): Promise<RenderEl
 
 /**
  * One image of the window: a local PNG drawn by the terminal from its file,
- * other local rasters through `lectern thumb`, local SVG with `Svg`, and
+ * other local rasters through `gloss thumb`, local SVG with `Svg`, and
  * remote images as their alt text (they are never fetched).
  */
 async function Picture($: $, els: Els, img: WindowImage, b: DocBody): Promise<RenderElement> {
@@ -401,7 +401,7 @@ export function SearchView(
   const { Box, Button, Text, Input } = els
   const field =
     Input === undefined ? (
-      <Text dimColor>/lectern find &lt;words&gt; searches this document.</Text>
+      <Text dimColor>/gloss find &lt;words&gt; searches this document.</Text>
     ) : (
       <Input key="find" label="Find" placeholder="words in this document" value={s?.query ?? ''} submitLabel="search" autoFocus onSubmit={v => onSubmit(v)} />
     )

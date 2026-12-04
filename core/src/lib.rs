@@ -1,5 +1,5 @@
-//! lectern-core: block index, windows, incremental updates and the
-//! protocol for the Lectern Markdown reader. See SPECIFICATION.md.
+//! gloss-core: block index, windows, incremental updates and the
+//! protocol for the Gloss Markdown reader. See SPECIFICATION.md.
 
 pub mod api;
 pub mod corpus;

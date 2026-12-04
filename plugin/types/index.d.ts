@@ -1,4 +1,4 @@
-// The lectern plugin's $.state contract (SPECIFICATION §5.2).
+// The gloss plugin's $.state contract (SPECIFICATION §5.2).
 // Document text is never stored here: only where the pane stands.
 
 export type Doc = {
@@ -25,7 +25,7 @@ export type View = 'doc' | 'outline' | 'tasks' | 'reports' | 'search'
 
 declare module 'claude-code' {
   interface PluginState {
-    lectern: {
+    gloss: {
       doc: Shaped<Doc | null>
       follow: Shaped<boolean>
       view: Shaped<View>

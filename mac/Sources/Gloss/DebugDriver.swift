@@ -49,6 +49,51 @@ final class DebugDriver {
         case "click-task": return clickTask(Int(arg) ?? 0)
         case "state": return reader?.debugState ?? "no reader"
         case "link": reader?.openLink(arg); return "followed \(arg)"
+        case "rightclick":
+            // rightclick <row> <item title>: a real right mouse click on the block opens its
+            // context menu in AppKit's own tracking loop. Inside that loop, ↓ is pressed until
+            // the menu reports the wanted item highlighted, then Return picks it.
+            let a = arg.split(separator: " ", maxSplits: 1).map(String.init)
+            guard let r = reader, let w = r.window, a.count == 2, let row = Int(a[0]),
+                  let tv = r.textView(atRow: row) else { return "no visible block at that row" }
+            let want = a[1]
+            let p = tv.convert(NSPoint(x: 6, y: 6), to: nil)
+            // Menus act on key-down; a stray key-up left in the queue could close the next menu.
+            func key(_ chars: String, _ code: UInt16) {
+                if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: 0, context: nil, characters: chars, charactersIgnoringModifiers: chars,
+                                            isARepeat: false, keyCode: code) { NSApp.postEvent(e, atStart: false) }
+            }
+            let general0 = NSPasteboard.general.changeCount
+            var menu: NSMenu?
+            var path: [String] = []
+            let token = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { n in
+                menu = n.object as? NSMenu
+            }
+            var presses = 0
+            let picker = Timer(timeInterval: 0.15, repeats: true) { t in
+                guard let m = menu else { return }
+                let lit = m.highlightedItem?.title ?? "none"
+                if path.last != lit { path.append(lit) }
+                if lit == want || presses >= 8 {
+                    key(lit == want ? "\r" : "\u{1b}", lit == want ? 36 : 53)
+                    t.invalidate()
+                } else {
+                    key(String(UnicodeScalar(NSDownArrowFunctionKey)!), 125)
+                    presses += 1
+                }
+            }
+            RunLoop.main.add(picker, forMode: .common)
+            for type in [NSEvent.EventType.rightMouseDown, .rightMouseUp] {
+                if let e = NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                              windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                    w.sendEvent(e)
+                }
+            }
+            NotificationCenter.default.removeObserver(token)
+            picker.invalidate()
+            let items = menu?.items.map { "\($0.title)\($0.isEnabled ? "" : "(off)")" }.joined(separator: ",") ?? "no menu"
+            return "menu=[\(items)] highlighted=\(path.joined(separator: ">")) picked=\(path.last == want ? want : "nothing") systemClipboardWrites=\(NSPasteboard.general.changeCount - general0)"
         case "context":
             // context <row> <item title>: builds the real right-click menu of the
             // block at <row> (BlockTextView.menu(for:)) and fires the named item.
@@ -71,6 +116,11 @@ final class DebugDriver {
             if parts[0] == "copy-block" { r.copyBlock(item) } else { r.copyBlockLink(item) }
             return "copied"
         case "close": reader?.window?.performClose(nil); return "closed"
+        case "general-count": return "\(NSPasteboard.general.changeCount)"
+        case "pasteboard":
+            // What the copy actions wrote. Refuses the system clipboard: tests set GLOSS_PASTEBOARD.
+            guard ReaderController.pasteboard != .general else { return "refused: GLOSS_PASTEBOARD is not set" }
+            return "[" + (ReaderController.pasteboard.string(forType: .string) ?? "") + "]"
         case "select":
             // select <file name>: makes that document's tab the selected one.
             guard let w = NSApp.windows.first(where: { ($0.windowController as? ReaderController)?.url.lastPathComponent == arg }) else { return "no tab \(arg)" }

@@ -1,7 +1,7 @@
-import CLectern
+import CGloss
 import Foundation
 
-/// Block kinds as numbered in lectern.h (`LecternBlockInfo.kind`).
+/// Block kinds as numbered in gloss.h (`GlossBlockInfo.kind`).
 enum Kind {
     static let frontMatter: UInt8 = 0
     static let heading: UInt8 = 1
@@ -17,7 +17,7 @@ enum Kind {
     static let footnote: UInt8 = 11
 }
 
-typealias BlockInfo = LecternBlockInfo
+typealias BlockInfo = GlossBlockInfo
 
 func blockIdString(_ id: UInt32) -> String { String(format: "b-%08x", id) }
 
@@ -29,14 +29,14 @@ func parseBlockId(_ any: Any?) -> UInt32? {
 struct CoreError: Error, CustomStringConvertible {
     let code: Int32
     var description: String {
-        guard let p = lectern_error_message(code) else { return "error \(code)" }
+        guard let p = gloss_error_message(code) else { return "error \(code)" }
         return String(cString: p)
     }
-    var isVersionConflict: Bool { code == LECTERN_E_VERSION }
+    var isVersionConflict: Bool { code == GLOSS_E_VERSION }
 }
 
-/// One open document in lectern-core. All calls are made on the main thread
-/// (a LecternDoc may be used by one thread at a time).
+/// One open document in gloss-core. All calls are made on the main thread
+/// (a GlossDoc may be used by one thread at a time).
 final class CoreDoc {
     private var handle: OpaquePointer?
     let path: String
@@ -44,54 +44,54 @@ final class CoreDoc {
     init(path: String) throws {
         self.path = path
         var h: OpaquePointer?
-        let rc = path.withCString { lectern_open($0, &h) }
-        guard rc == LECTERN_OK, let h else { throw CoreError(code: rc == 0 ? LECTERN_E_INTERNAL : rc) }
+        let rc = path.withCString { gloss_open($0, &h) }
+        guard rc == GLOSS_OK, let h else { throw CoreError(code: rc == 0 ? GLOSS_E_INTERNAL : rc) }
         handle = h
     }
 
     deinit { close() }
 
     func close() {
-        if let h = handle { lectern_close(h) }
+        if let h = handle { gloss_close(h) }
         handle = nil
     }
 
-    var blockCount: Int { handle.map { lectern_block_count($0) } ?? 0 }
-    var version: UInt64 { handle.map { lectern_version($0) } ?? 0 }
+    var blockCount: Int { handle.map { gloss_block_count($0) } ?? 0 }
+    var version: UInt64 { handle.map { gloss_version($0) } ?? 0 }
 
     /// Metadata of every block, in document order (16 bytes per block).
     func blocks() -> [BlockInfo] {
         guard let h = handle else { return [] }
-        let n = lectern_block_count(h)
+        let n = gloss_block_count(h)
         if n == 0 { return [] }
         return [BlockInfo](unsafeUninitializedCapacity: n) { buf, count in
-            count = lectern_blocks(h, 0, buf.baseAddress, n)
+            count = gloss_blocks(h, 0, buf.baseAddress, n)
         }
     }
 
     func row(of id: UInt32) -> Int? {
         guard let h = handle else { return nil }
-        let r = lectern_find(h, id)
+        let r = gloss_find(h, id)
         return r < 0 ? nil : Int(r)
     }
 
-    /// Parses a borrowed LecternStr without copying it (it is valid until the next call).
-    private func json(_ rc: Int32, _ s: LecternStr) throws -> [String: Any]? {
-        guard rc == LECTERN_OK else { throw CoreError(code: rc) }
+    /// Parses a borrowed GlossStr without copying it (it is valid until the next call).
+    private func json(_ rc: Int32, _ s: GlossStr) throws -> [String: Any]? {
+        guard rc == GLOSS_OK else { throw CoreError(code: rc) }
         guard s.len > 0, let p = s.ptr else { return nil }
         let data = Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: p), count: s.len, deallocator: .none)
         return try JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 
-    private func call(_ f: (OpaquePointer, UnsafeMutablePointer<LecternStr>) -> Int32) throws -> [String: Any]? {
-        guard let h = handle else { throw CoreError(code: LECTERN_E_INTERNAL) }
-        var s = LecternStr(ptr: nil, len: 0)
+    private func call(_ f: (OpaquePointer, UnsafeMutablePointer<GlossStr>) -> Int32) throws -> [String: Any]? {
+        guard let h = handle else { throw CoreError(code: GLOSS_E_INTERNAL) }
+        var s = GlossStr(ptr: nil, len: 0)
         let rc = f(h, &s)
         return try json(rc, s)
     }
 
     /// ChangeSet JSON, or nil when nothing changed.
-    func refresh() throws -> [String: Any]? { try call { lectern_refresh($0, $1) } }
+    func refresh() throws -> [String: Any]? { try call { gloss_refresh($0, $1) } }
 
     /// Up to `count` blocks starting at `row`, with render ops.
     func window(row: Int, count: Int) throws -> [String: Any] {
@@ -99,26 +99,26 @@ final class CoreDoc {
         let after = UInt32(max(count - 1, 0))
         return try anchor.withCString { a in
             // Ops and images only: the raw markdown would double the data on the scroll path.
-            try call { lectern_window($0, a, 0, after, 0, LECTERN_OPS | LECTERN_NO_TEXT, $1) }
+            try call { gloss_window($0, a, 0, after, 0, GLOSS_OPS | GLOSS_NO_TEXT, $1) }
         } ?? [:]
     }
 
     /// The row an anchor names (`b-…`, `h:slug`, `#slug`), or nil.
     func row(forAnchor a: String) -> Int? {
-        let r = a.withCString { lectern_resolve(handle, $0) }
+        let r = a.withCString { gloss_resolve(handle, $0) }
         return r >= 0 ? Int(r) : nil
     }
 
-    func summary() -> [String: Any] { (try? call { lectern_summary($0, $1) }) ?? [:] }
-    func outline() -> [String: Any] { (try? call { lectern_outline($0, 6, $1) }) ?? [:] }
+    func summary() -> [String: Any] { (try? call { gloss_summary($0, $1) }) ?? [:] }
+    func outline() -> [String: Any] { (try? call { gloss_outline($0, 6, $1) }) ?? [:] }
 
     func search(_ q: String, limit: UInt32) -> [String: Any] {
-        (try? q.withCString { c in try call { lectern_search($0, c, limit, $1) } }) ?? [:]
+        (try? q.withCString { c in try call { gloss_search($0, c, limit, $1) } }) ?? [:]
     }
 
     func toggleTask(id: UInt32, item: UInt32, done: Bool) throws -> [String: Any]? {
         let v = version
-        return try call { lectern_toggle_task($0, id, item, done, v, $1) }
+        return try call { gloss_toggle_task($0, id, item, done, v, $1) }
     }
 
     /// Marks blocks seen; returns how many remain unseen.
@@ -126,22 +126,22 @@ final class CoreDoc {
     /// Marks another process (the Claude Code pane) recorded: the new unseen
     /// count when anything changed, nil when nothing did.
     func syncSeen() -> Int? {
-        let n = lectern_sync_seen(handle)
+        let n = gloss_sync_seen(handle)
         return n >= 0 ? Int(n) : nil
     }
 
     func seen(_ ids: [UInt32]?) -> Int {
         guard let h = handle else { return 0 }
         let r: Int64
-        if let ids { r = ids.withUnsafeBufferPointer { lectern_seen(h, $0.baseAddress, $0.count) } }
-        else { r = lectern_seen(h, nil, 0) }
+        if let ids { r = ids.withUnsafeBufferPointer { gloss_seen(h, $0.baseAddress, $0.count) } }
+        else { r = gloss_seen(h, nil, 0) }
         return Int(max(r, 0))
     }
 
     func blockSource(_ id: UInt32) -> String? {
         guard let h = handle else { return nil }
-        var s = LecternStr(ptr: nil, len: 0)
-        guard lectern_block_source(h, id, &s) == LECTERN_OK, let p = s.ptr else { return nil }
+        var s = GlossStr(ptr: nil, len: 0)
+        guard gloss_block_source(h, id, &s) == GLOSS_OK, let p = s.ptr else { return nil }
         return String(decoding: UnsafeBufferPointer(start: p, count: s.len), as: UTF8.self)
     }
 }

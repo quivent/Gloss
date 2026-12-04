@@ -1,11 +1,11 @@
-//! Parity with pulldown-cmark (METHODS §3): every block boundary Lectern
+//! Parity with pulldown-cmark (METHODS §3): every block boundary Gloss
 //! emits must be a top-level boundary for pulldown-cmark (soundness), and
-//! every top-level heading pulldown-cmark finds must be in Lectern's outline.
-//! Coverage (how many pulldown boundaries Lectern also finds) is reported.
+//! every top-level heading pulldown-cmark finds must be in Gloss's outline.
+//! Coverage (how many pulldown boundaries Gloss also finds) is reported.
 
-use lectern_core::doc::scan_blocks;
-use lectern_core::render::options;
-use lectern_core::scan::{Kind, F_HAS_REFS};
+use gloss_core::doc::scan_blocks;
+use gloss_core::render::options;
+use gloss_core::scan::{Kind, F_HAS_REFS};
 use pulldown_cmark::{Event, Parser, Tag};
 use std::collections::HashSet;
 
@@ -48,7 +48,7 @@ fn check(name: &str, md: &str, rep: &mut Report) {
     let mine: HashSet<usize> = blocks.iter().map(|b| b.offset as usize).collect();
     for b in &blocks {
         let k = b.kind();
-        if k == Kind::RefDef || k == Kind::FrontMatter || b.flags & F_HAS_REFS != 0 || b.flags & lectern_core::scan::F_CONT != 0 {
+        if k == Kind::RefDef || k == Kind::FrontMatter || b.flags & F_HAS_REFS != 0 || b.flags & gloss_core::scan::F_CONT != 0 {
             continue; // definitions produce no events
         }
         if !starts.contains(&(b.offset as usize)) {
@@ -91,7 +91,7 @@ fn load_examples() -> Vec<(String, String)> {
 #[test]
 fn corpus_is_sound_and_complete() {
     let docs: Vec<(String, String)> =
-        (0..20).map(|seed| (format!("corpus-{seed}"), lectern_core::corpus::document(seed, 40_000))).collect();
+        (0..20).map(|seed| (format!("corpus-{seed}"), gloss_core::corpus::document(seed, 40_000))).collect();
     let rep = run(&docs);
     assert!(rep.unsound.is_empty(), "unsound boundaries in generated corpus: {:?}", &rep.unsound[..rep.unsound.len().min(10)]);
     assert!(rep.missing_headings.is_empty(), "missing headings: {:?}", &rep.missing_headings[..rep.missing_headings.len().min(10)]);

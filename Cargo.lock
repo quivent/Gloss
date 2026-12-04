@@ -40,6 +40,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "gloss-bench"
+version = "0.1.0"
+dependencies = [
+ "gloss-core",
+ "memmap2",
+ "serde_json",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "gloss-cli"
+version = "0.1.0"
+dependencies = [
+ "gloss-core",
+ "libc",
+ "notify",
+ "serde_json",
+]
+
+[[package]]
+name = "gloss-core"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "memchr",
+ "memmap2",
+ "pulldown-cmark",
+ "serde_json",
+ "xxhash-rust",
+]
+
+[[package]]
 name = "inotify"
 version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -83,38 +115,6 @@ checksum = "07293a4e297ac234359b510362495713f75ea345d5307140414f20c69ffeb087"
 dependencies = [
  "bitflags 2.13.2",
  "libc",
-]
-
-[[package]]
-name = "lectern-bench"
-version = "0.1.0"
-dependencies = [
- "lectern-core",
- "memmap2",
- "serde_json",
- "xxhash-rust",
-]
-
-[[package]]
-name = "lectern-cli"
-version = "0.1.0"
-dependencies = [
- "lectern-core",
- "libc",
- "notify",
- "serde_json",
-]
-
-[[package]]
-name = "lectern-core"
-version = "0.1.0"
-dependencies = [
- "libc",
- "memchr",
- "memmap2",
- "pulldown-cmark",
- "serde_json",
- "xxhash-rust",
 ]
 
 [[package]]

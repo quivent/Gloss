@@ -1,4 +1,4 @@
-//! The daemon end to end (audit 2026-12-04): a real `lectern daemon` on a
+//! The daemon end to end (audit 2026-12-04): a real `gloss daemon` on a
 //! private socket, a subscribed client, file changes, seen marks written by
 //! another process, and the input that used to crash it.
 
@@ -10,7 +10,7 @@ use std::process::{Child, Command};
 use std::sync::mpsc;
 use std::time::Duration;
 
-const BIN: &str = env!("CARGO_BIN_EXE_lectern");
+const BIN: &str = env!("CARGO_BIN_EXE_gloss");
 
 struct Daemon {
     child: Child,
@@ -26,14 +26,14 @@ impl Drop for Daemon {
 }
 
 fn start(name: &str) -> Daemon {
-    let base = std::env::var_os("LECTERN_TEST_TMP").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    let dir = base.join(format!("lectern-daemon-{name}-{}", std::process::id()));
+    let base = std::env::var_os("GLOSS_TEST_TMP").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let dir = base.join(format!("gloss-daemon-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("docs")).unwrap();
     let child = Command::new(BIN)
         .arg("daemon")
-        .env("LECTERN_SOCKET_DIR", dir.join("sock"))
-        .env("LECTERN_SEEN_DIR", dir.join("seen"))
+        .env("GLOSS_SOCKET_DIR", dir.join("sock"))
+        .env("GLOSS_SEEN_DIR", dir.join("seen"))
         .spawn()
         .unwrap();
     for _ in 0..100 {
@@ -48,7 +48,7 @@ fn start(name: &str) -> Daemon {
 /// Where the daemon put its socket (a short /tmp folder when the test folder's
 /// path would not fit a socket address): ask the binary itself.
 fn sock(dir: &Path) -> Option<PathBuf> {
-    let out = Command::new(BIN).args(["socket-path"]).env("LECTERN_SOCKET_DIR", dir.join("sock")).output().ok()?;
+    let out = Command::new(BIN).args(["socket-path"]).env("GLOSS_SOCKET_DIR", dir.join("sock")).output().ok()?;
     let p = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
     p.exists().then_some(p)
 }
@@ -56,8 +56,8 @@ fn sock(dir: &Path) -> Option<PathBuf> {
 fn rpc(d: &Daemon, method: &str, params: Value) -> Value {
     let out = Command::new(BIN)
         .args(["rpc", "--client", "t", method, &params.to_string()])
-        .env("LECTERN_SOCKET_DIR", d.dir.join("sock"))
-        .env("LECTERN_SEEN_DIR", d.dir.join("seen"))
+        .env("GLOSS_SOCKET_DIR", d.dir.join("sock"))
+        .env("GLOSS_SEEN_DIR", d.dir.join("seen"))
         .output()
         .unwrap();
     if out.status.success() {
@@ -117,9 +117,9 @@ fn live_changes_seen_sync_and_hostile_links() {
     let cs = wait_for(&rx, "changed").expect("changed notification");
     assert_eq!(cs["params"]["unseen"], 1);
 
-    // Another process (Lectern.app) marks it seen: the daemon picks it up live.
-    std::env::set_var("LECTERN_SEEN_DIR", d.dir.join("seen"));
-    let mut other = lectern_core::Doc::open(&doc).unwrap();
+    // Another process (Gloss.app) marks it seen: the daemon picks it up live.
+    std::env::set_var("GLOSS_SEEN_DIR", d.dir.join("seen"));
+    let mut other = gloss_core::Doc::open(&doc).unwrap();
     other.mark_seen(None);
     let seen = wait_for(&rx, "seen").expect("seen notification");
     assert_eq!(seen["params"]["unseen"], 0);

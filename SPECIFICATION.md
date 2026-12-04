@@ -1,6 +1,6 @@
 # Specification
 
-The technical contract for Lectern v1. Terms are defined in [CONCEPTS.md](CONCEPTS.md). Rationale is in [PURPOSE.md](PURPOSE.md). Build and test procedures are in [METHODS.md](METHODS.md).
+The technical contract for Gloss v1. Terms are defined in [CONCEPTS.md](CONCEPTS.md). Rationale is in [PURPOSE.md](PURPOSE.md). Build and test procedures are in [METHODS.md](METHODS.md).
 
 **Status:** v0.3 · 2026-12-04 · protocol version 1 · implemented: core, CLI, daemon, clients, bench (see docs/log.md)
 
@@ -9,10 +9,10 @@ The technical contract for Lectern v1. Terms are defined in [CONCEPTS.md](CONCEP
 ## 1. Scope
 
 In scope for v1:
-- `lectern-core`, a Rust library with a C ABI
-- `lectern`, a CLI and daemon (JSON-RPC over a Unix socket and stdio)
-- Lectern for Mac (macOS 14+)
-- The `lectern` Claude Code plugin (Claude Code ≥ 2.1.336; terminal, desktop, VS Code surfaces)
+- `gloss-core`, a Rust library with a C ABI
+- `gloss`, a CLI and daemon (JSON-RPC over a Unix socket and stdio)
+- Gloss for Mac (macOS 14+)
+- The `gloss` Claude Code plugin (Claude Code ≥ 2.1.336; terminal, desktop, VS Code surfaces)
 - Thin clients: TypeScript, Python, Swift
 
 Out of scope: general editing, raw HTML rendering, remote content, Windows/Linux GUI (the core and CLI should build there but are not tested), WASM.
@@ -20,36 +20,36 @@ Out of scope: general editing, raw HTML rendering, remote content, Windows/Linux
 ## 2. System architecture
 
 ```
-lectern-core (lib)          one per process; owns documents, indexes, watchers
-  ├─ ffi.rs     C ABI ───────────────► Lectern.app (Swift, links liblectern_core.a)
-  └─ rpc.rs     JSON-RPC 2.0 ─┬─ stdio ──► embedding hosts (lectern serve --stdio)
-                              └─ socket ─► lectern daemon  $TMPDIR/lectern-$UID/lectern-<build>.sock
+gloss-core (lib)          one per process; owns documents, indexes, watchers
+  ├─ ffi.rs     C ABI ───────────────► Gloss.app (Swift, links libgloss_core.a)
+  └─ rpc.rs     JSON-RPC 2.0 ─┬─ stdio ──► embedding hosts (gloss serve --stdio)
+                              └─ socket ─► gloss daemon  $TMPDIR/gloss-$UID/gloss-<build>.sock
                                               ▲   ▲
-                         lectern rpc (one-shot) ┘   └ lectern subscribe (stream)
+                         gloss rpc (one-shot) ┘   └ gloss subscribe (stream)
                                               ▲   ▲
                                   Claude Code plugin (hooks module)
 ```
 
-**The daemon is started on demand.** `lectern rpc` and `lectern subscribe` start it if the socket is absent, then retry for up to 1.5 s. It exits after 10 minutes with no open documents and no subscribers. The socket and its lock are named after the binary's identity (version, size and mtime): `lectern-<build>.sock`. A rebuilt or upgraded `lectern` therefore never talks to a daemon running an older binary, and the old daemon exits when idle. Only one daemon runs per build, enforced by an `flock` on `lectern-<build>.lock`. The socket directory is mode `0700`. A client that opens documents but never attaches a stream has them released after 10 minutes idle.
+**The daemon is started on demand.** `gloss rpc` and `gloss subscribe` start it if the socket is absent, then retry for up to 1.5 s. It exits after 10 minutes with no open documents and no subscribers. The socket and its lock are named after the binary's identity (version, size and mtime): `gloss-<build>.sock`. A rebuilt or upgraded `gloss` therefore never talks to a daemon running an older binary, and the old daemon exits when idle. Only one daemon runs per build, enforced by an `flock` on `gloss-<build>.lock`. The socket directory is mode `0700`. A client that opens documents but never attaches a stream has them released after 10 minutes idle.
 
-**Why the plugin uses two commands.** In a Claude Code plugin module, `$.process.spawn` writes stdin once and closes it, so a two-way stdio session cannot be held open. The plugin sends each request as a one-shot `$.process.run(['lectern','rpc', …])`. It holds one long-lived `$.process.spawn(['lectern','subscribe','--client',<session id>])`, whose stdout carries notifications.
+**Why the plugin uses two commands.** In a Claude Code plugin module, `$.process.spawn` writes stdin once and closes it, so a two-way stdio session cannot be held open. The plugin sends each request as a one-shot `$.process.run(['gloss','rpc', …])`. It holds one long-lived `$.process.spawn(['gloss','subscribe','--client',<session id>])`, whose stdout carries notifications.
 
 ## 3. Components
 
 | Component | Language | Artifact | Depends on |
 | --- | --- | --- | --- |
-| `core/` | Rust 2021 | `liblectern_core.{a,dylib}`, `lectern.h` (cbindgen) | pulldown-cmark, xxhash-rust, memmap2, memchr, notify |
-| `cli/` | Rust | `lectern` binary | core, serde_json |
-| `mac/` | Swift 6 | `Lectern.app` | core (static), AppKit (block table, TextKit 1 rows) |
-| `plugin/` | TypeScript (hooks module) | plugin folder | `lectern` on PATH (degraded without) |
+| `core/` | Rust 2021 | `libgloss_core.{a,dylib}`, `gloss.h` (cbindgen) | pulldown-cmark, xxhash-rust, memmap2, memchr, notify |
+| `cli/` | Rust | `gloss` binary | core, serde_json |
+| `mac/` | Swift 6 | `Gloss.app` | core (static), AppKit (block table, TextKit 1 rows) |
+| `plugin/` | TypeScript (hooks module) | plugin folder | `gloss` on PATH (degraded without) |
 | `clients/ts` | TypeScript | npm-free single file | Node ≥ 20 `net` |
 | `clients/python` | Python 3.11 | single module | stdlib only |
-| `clients/swift` | Swift | SwiftPM package `LecternClient` | Foundation |
+| `clients/swift` | Swift | SwiftPM package `GlossClient` | Foundation |
 
 ## 4. Core data model
 
 ### 4.1 Source
-- Each version of the file is read as an immutable **snapshot** (decision 0001). On APFS the file is cloned with `clonefile` (O(1), copy-on-write) into `~/Library/Caches/Lectern/snap/`. The clone is memory-mapped and unlinked at once, and gets `madvise(SEQUENTIAL, WILLNEED)`. A writer that truncates or rewrites the original can never pull pages out from under a reader (no SIGBUS), and the pages are clean and file-backed: the kernel can drop them, and they don't count as the process's dirty memory.
+- Each version of the file is read as an immutable **snapshot** (decision 0001). On APFS the file is cloned with `clonefile` (O(1), copy-on-write) into `~/Library/Caches/Gloss/snap/`. The clone is memory-mapped and unlinked at once, and gets `madvise(SEQUENTIAL, WILLNEED)`. A writer that truncates or rewrites the original can never pull pages out from under a reader (no SIGBUS), and the pages are clean and file-backed: the kernel can drop them, and they don't count as the process's dirty memory.
 - Files under 64 KiB, files on another volume, and any case where cloning fails are read into a `Vec<u8>` instead.
 - A snapshot is consistent: the file is stat-ed before and after the copy, and the copy is retried if the two differ.
 - Invalid UTF-8 is replaced only in rendered output, never in the index.
@@ -174,7 +174,7 @@ Further window options:
   Ops carry their text, because escapes and entities make it differ from the source bytes. Each block is parsed alone, together with only the reference definitions its own text uses, plus a stub for each footnote it cites, so `[^1]` becomes a `fn` op. Anything the appended definitions produce themselves is dropped.
 - `front_matter: false` leaves the leading front-matter block out. Its values are in the `open` result.
 - `fold: [heading ids]` skips those headings' sections: each folded heading carries `folded: n` (blocks hidden), and `folds` lists the folds applied. A fold whose section holds the anchor is not applied, so a jump into a folded section unfolds it.
-- `markdown: false` (C ABI: `LECTERN_NO_TEXT`) leaves out `markdown` and `refs`. Without `ops` it also leaves out `images`, for navigation such as finding the next changed block. With `ops` it is the native scroll path: ops and images only.
+- `markdown: false` (C ABI: `GLOSS_NO_TEXT`) leaves out `markdown` and `refs`. Without `ops` it also leaves out `images`, for navigation such as finding the next changed block. With `ops` it is the native scroll path: ops and images only.
 - `file_links: true` rewrites relative link and image targets, and in-document `#fragment` links, in `markdown` and `refs` as absolute `file://` URLs (`file://…/doc.md#slug`), taken from the parser's own link list. Surfaces that press only absolute links (the Claude Code pane) can then follow them.
 - Each block carries `at` and `end`, its UTF-8 byte offsets within `markdown`. Frontends use them to place images and marks at their block.
 - The result also carries `index` (the first block's row) and `count` (the number of blocks), plus `images` (§4.10).
@@ -183,19 +183,19 @@ Further window options:
 - Only **local** images are loaded: relative paths are resolved against the document's folder, and absolute paths and `file:` URLs are taken as given. A remote image is never fetched. It is drawn as `[image: alt · remote]`, and pressing it opens the link in the browser.
 - The core reads only the image's header (PNG, GIF, JPEG, WebP) to get its pixel size and reports it in the window's `images` list (`{block, src, alt, remote, path, width, height, format}`). Layout height is reserved before decoding, so nothing jumps.
 - **Mac:** images are decoded only for windowed blocks, with `CGImageSourceCreateThumbnailAtIndex` at the laid-out width × backing scale. Decoded images are kept in an LRU limited to **24 MB** and evicted when they leave the overscan.
-- **Pane:** PNG files are drawn with `Image { source: { file, format: 'png', generation: mtime } }`. The terminal reads the file itself, so no pixels pass through the plugin. Other raster formats go through `lectern thumb <path> --columns N`, which uses the system's `sips` to write a PNG at display size into `~/Library/Caches/Lectern/thumbs/` (LRU, at most 128 MB) and prints its path. An SVG of at most 131,072 characters is drawn with `Svg`, and a larger one as its alt text. Where a surface cannot draw images, the `alt` text is shown.
+- **Pane:** PNG files are drawn with `Image { source: { file, format: 'png', generation: mtime } }`. The terminal reads the file itself, so no pixels pass through the plugin. Other raster formats go through `gloss thumb <path> --columns N`, which uses the system's `sips` to write a PNG at display size into `~/Library/Caches/Gloss/thumbs/` (LRU, at most 128 MB) and prints its path. An SVG of at most 131,072 characters is drawn with `Svg`, and a larger one as its alt text. Where a surface cannot draw images, the `alt` text is shown.
 - An image never makes the window request larger than `max_bytes`. Images are counted separately, in budget B13.
 
 ### 4.11 Seen store
-Change marks last across sessions and are shared by every frontend. If you have seen a block in Lectern.app, it is seen in the pane too.
-- **Location:** `~/Library/Application Support/Lectern/seen/<xxh3(realpath)>.seen` (or `$LECTERN_SEEN_DIR`). It is never written beside the document, so it never shows up in a repository or gets committed by an agent.
+Change marks last across sessions and are shared by every frontend. If you have seen a block in Gloss.app, it is seen in the pane too.
+- **Location:** `~/Library/Application Support/Gloss/seen/<xxh3(realpath)>.seen` (or `$GLOSS_SEEN_DIR`). It is never written beside the document, so it never shows up in a repository or gets committed by an agent.
 - **Contents:** `LSEEN1`, the realpath, then the sorted `u64` content hashes of the blocks that were seen. It holds no document text.
 - **First open:** with no seen file, everything present counts as seen. That baseline is written at once, so change marks mean "changed since you first opened it".
 - **In memory:** when a document opens, the seen file is read once and each block's `SEEN` flag bit is set from it. The hash list is then dropped. Memory cost: zero bytes beyond the index.
 - **Writes merge.** Each `seen` call reads the entry, takes the union with this process's seen hashes, and writes it back atomically under an `flock` on `seen/.lock`. Hashes no longer in the document are dropped once the union grows past twice the document. The writer adopts the merged set, so it also picks up the other process's marks. What the reader writes themselves (`toggle_task`, `set_status`) is marked seen.
-- **Live between processes.** The daemon watches the seen folder and sends a `seen` notification (`{doc, unseen, removed_unseen}`) when another process marked something. Each `window` request also picks marks up, at the cost of one `stat`. Lectern.app calls `lectern_sync_seen` every 0.5 s. A change is detected by the entry's inode and mtime: every save renames a new file into place.
+- **Live between processes.** The daemon watches the seen folder and sends a `seen` notification (`{doc, unseen, removed_unseen}`) when another process marked something. Each `window` request also picks marks up, at the cost of one `stat`. Gloss.app calls `gloss_sync_seen` every 0.5 s. A change is detected by the entry's inode and mtime: every save renames a new file into place.
 - **Removals leave a trace:** `removed_unseen` counts blocks removed since everything was last marked seen. It is carried in every ChangeSet and in `open`, shown in the headers, and cleared by "mark all seen".
-- **Bounds:** at most 2,000 documents or 64 MB in total. The least recently written entries go first when a new entry is created. `lectern seen --clear [path]` removes entries.
+- **Bounds:** at most 2,000 documents or 64 MB in total. The least recently written entries go first when a new entry is created. `gloss seen --clear [path]` removes entries.
 - **Tests:** `core/tests/seen_store.rs` (two documents standing in for two processes) and `cli/tests/daemon.rs` (a real daemon receiving a mark written by another process).
 
 ## 5. Claude Code plugin
@@ -209,7 +209,7 @@ plugin/
 ├── .claude-plugin/plugin.json
 ├── hooks/hooks.json               { "modules": ["./register.tsx"] }
 ├── hooks/register.tsx             the hooks module
-├── hooks/rpc.ts                   lectern rpc / subscribe wrappers
+├── hooks/rpc.ts                   gloss rpc / subscribe wrappers
 ├── hooks/view.tsx                 pane trees: document, outline, tasks, reports, widget
 ├── types/index.d.ts               $.state contract
 └── hooks/register.test.tsx
@@ -217,7 +217,7 @@ plugin/
 
 `plugin.json`:
 ```json
-{ "name": "lectern", "version": "0.1.0",
+{ "name": "gloss", "version": "0.1.0",
   "description": "Read and follow the Markdown documents agents write, in a pane beside the chat",
   "types": "./types/index.d.ts" }
 ```
@@ -232,7 +232,7 @@ export type Doc = { path: string; doc: number; version: number; anchor: string;
 export type Report = { path: string; title: string; at: number }
 declare module 'claude-code' {
   interface PluginState {
-    lectern: { doc: Shaped<Doc | null>; follow: Shaped<boolean>;
+    gloss: { doc: Shaped<Doc | null>; follow: Shaped<boolean>;
              view: Shaped<'doc' | 'outline' | 'tasks' | 'reports'>;
              reports: Shaped<Report[]> }
   }
@@ -245,37 +245,37 @@ Each atom has a `shape` tag (`doc-1`, …). The tag changes whenever the stored 
 
 | Event | Matcher | Does |
 | --- | --- | --- |
-| `session.start` | – | Registers commands and tools. Probes `lectern --version`; if it is absent, sets degraded mode. Spawns `lectern subscribe --client <session id>` in a background loop. Each stdout line is a ChangeSet that updates `doc` and redraws the pane. |
-| `tool.call` | `/^(Write\|Edit\|MultiEdit)$/` (this build has no MultiEdit tool; the pattern takes it in builds that do) | `const r = await next(e)`. If `e.input.file_path` is the open document, it runs `lectern rpc refresh`, applies the change set and redraws, then returns `r`. The pane is current before the tool result reaches the transcript. |
-| `ui.render` | `{ component: 'Pane', requestId: 'lectern' }` | Draws the current view (§5.4) |
-| `command.run` | `{ command: 'lectern' }` | §5.5 |
-| `tool.run` | `{ tool: 'mcp__lectern__present' }`, `…progress`, `…outline` | §5.6 |
+| `session.start` | – | Registers commands and tools. Probes `gloss --version`; if it is absent, sets degraded mode. Spawns `gloss subscribe --client <session id>` in a background loop. Each stdout line is a ChangeSet that updates `doc` and redraws the pane. |
+| `tool.call` | `/^(Write\|Edit\|MultiEdit)$/` (this build has no MultiEdit tool; the pattern takes it in builds that do) | `const r = await next(e)`. If `e.input.file_path` is the open document, it runs `gloss rpc refresh`, applies the change set and redraws, then returns `r`. The pane is current before the tool result reaches the transcript. |
+| `ui.render` | `{ component: 'Pane', requestId: 'gloss' }` | Draws the current view (§5.4) |
+| `command.run` | `{ command: 'gloss' }` | §5.5 |
+| `tool.run` | `{ tool: 'mcp__gloss__present' }`, `…progress`, `…outline` | §5.6 |
 
 ### 5.4 Pane drawing
-- **Opening:** `$.ui.open({ id: 'lectern', title: <file name or front-matter title> })`.
-- **Header row:** `name · status · done/total · ● n changed · follow`. In degraded mode it reads `name · basic view (lectern not installed)`.
-- **Body:** a `window` from the anchor, sized to `e.props.scroll` / `bodyRows`. The plugin asks for about 2× the rows in blocks and trims to fit. The `markdown` slice plus `refs` is drawn with one `Markdown` element. Its `onLinkPress` opens relative `.md` links in Lectern and passes `file:` links with a line number to the editor. The `pressableLinks` list includes only those links. The engine draws at most 100,000 characters per drawing, so the window request is capped at 60,000 bytes.
+- **Opening:** `$.ui.open({ id: 'gloss', title: <file name or front-matter title> })`.
+- **Header row:** `name · status · done/total · ● n changed · follow`. In degraded mode it reads `name · basic view (gloss not installed)`.
+- **Body:** a `window` from the anchor, sized to `e.props.scroll` / `bodyRows`. The plugin asks for about 2× the rows in blocks and trims to fit. The `markdown` slice plus `refs` is drawn with one `Markdown` element. Its `onLinkPress` opens relative `.md` links in Gloss and passes `file:` links with a line number to the editor. The `pressableLinks` list includes only those links. The engine draws at most 100,000 characters per drawing, so the window request is capped at 60,000 bytes.
 - **Footer:** `Button`s with hotkeys `j`/`k` (page down/up through the whole document: the anchor moves to the first block that did not fit), `/` (find), `z` (fold or unfold the topmost heading in view: the window is fetched with `fold`), `c` (copy the top block as Markdown through `$.ui.copy`), `q` (quote it into the prompt through `$.prompt.fill`, with `doc.md#b-<id>`), `f` (follow), `n`/`p` (next/previous change), `o` (outline), `t` (tasks: the whole document's, by section), `r` (reports), `s` (mark seen).
 - **Links:** `.md` links open in the pane. `#heading` and `#b-<id>` links move the anchor, in this document or another one.
 - **Outline view:** one `Button` per heading, indented by level, with its roll-up. Pressing one sets `anchor` and switches back to the document view.
-- **Tasks view:** the window's tasks as `Button`s (`☐`/`☑` + text). Pressing one runs `lectern rpc toggle_task` with the current version. On `E_VERSION` it refreshes and shows a toast saying the file has changed.
+- **Tasks view:** the window's tasks as `Button`s (`☐`/`☑` + text). Pressing one runs `gloss rpc toggle_task` with the current version. On `E_VERSION` it refreshes and shows a toast saying the file has changed.
 - **Placement:** `widget` (desktop, minimized) draws the title and a `Progress` bar only. `inline` (a narrow terminal) caps the body at 12 rows. `dock`/`full` draw everything.
-- **An unplaced pane:** a pane the person opens (a `/lectern` command or a press) is placed at any width. A pane opened by `present` is unasked, so it seats only from 144 terminal columns, or 110 once the person has opened the `lectern` pane before. Below that, `$.ui.open` resolves `{ isPlaced: false }` and the pane waits. The plugin then raises a toast, `Report ready: <title> · /lectern to view`, records the report, and sets `placed: false` in the tool result so the model can tell the person. It never launches Lectern.app unasked.
+- **An unplaced pane:** a pane the person opens (a `/gloss` command or a press) is placed at any width. A pane opened by `present` is unasked, so it seats only from 144 terminal columns, or 110 once the person has opened the `gloss` pane before. Below that, `$.ui.open` resolves `{ isPlaced: false }` and the pane waits. The plugin then raises a toast, `Report ready: <title> · /gloss to view`, records the report, and sets `placed: false` in the tool result so the model can tell the person. It never launches Gloss.app unasked.
 
 ### 5.5 Slash commands
 | Command | Effect |
 | --- | --- |
-| `/lectern <path>` | Open the path (relative to the session's working directory) in the pane |
-| `/lectern follow` | Toggle follow mode |
-| `/lectern outline` · `/lectern tasks` · `/lectern reports` | Switch view |
-| `/lectern app` | Open the current document in Lectern.app (`lectern open --app`), at the pane's anchor |
-| `/lectern seen` | Mark every block of the current document seen |
-| `/lectern find <words>` | Search the document; the search view lists each hit's line, and pressing one jumps there |
-| `/lectern unfold` | Unfold every folded section |
-| `/lectern close` | Close the pane and unsubscribe |
+| `/gloss <path>` | Open the path (relative to the session's working directory) in the pane |
+| `/gloss follow` | Toggle follow mode |
+| `/gloss outline` · `/gloss tasks` · `/gloss reports` | Switch view |
+| `/gloss app` | Open the current document in Gloss.app (`gloss open --app`), at the pane's anchor |
+| `/gloss seen` | Mark every block of the current document seen |
+| `/gloss find <words>` | Search the document; the search view lists each hit's line, and pressing one jumps there |
+| `/gloss unfold` | Unfold every folded section |
+| `/gloss close` | Close the pane and unsubscribe |
 
 ### 5.6 Model tools
-Each is registered with `$.tool.register` and `isDeferred: false`. The model sees them as `mcp__lectern__<name>`.
+Each is registered with `$.tool.register` and `isDeferred: false`. The model sees them as `mcp__gloss__<name>`.
 
 | Tool | Input | Result | Traits |
 | --- | --- | --- | --- |
@@ -288,16 +288,16 @@ Results are returned as JSON **text**: the engine accepts only text or content b
 Tool descriptions tell the model when to use them. Call `present` when a document is finished or ready for review. Call `progress` instead of re-reading a spec to see what remains. Each `present` call appends to `reports`, newest first, keeping at most 50.
 
 ### 5.7 Degraded mode
-When `lectern` is not installed, the plugin uses `$.fs.read(path, { offset, length: 32768 })` from a byte anchor and trims to the last blank line. It refreshes from `tool.call` only. Outline, roll-ups, change marks and tasks are disabled. The `progress` and `outline` tools answer with `{ deny: 'lectern binary not installed' }`; `present` still opens the basic view.
+When `gloss` is not installed, the plugin uses `$.fs.read(path, { offset, length: 32768 })` from a byte anchor and trims to the last blank line. It refreshes from `tool.call` only. Outline, roll-ups, change marks and tasks are disabled. The `progress` and `outline` tools answer with `{ deny: 'gloss binary not installed' }`; `present` still opens the basic view.
 
 ## 6. Thin API
 
 ### 6.1 JSON-RPC 2.0 (protocol 1)
-The transport is one JSON object per line (UTF-8, `\n`), over stdio (`lectern serve --stdio`) or the daemon socket (`$TMPDIR/lectern-$UID/lectern-<build>.sock`, mode 0600 inside a 0700 folder). Two extensions apply on the socket:
+The transport is one JSON object per line (UTF-8, `\n`), over stdio (`gloss serve --stdio`) or the daemon socket (`$TMPDIR/gloss-$UID/gloss-<build>.sock`, mode 0600 inside a 0700 folder). Two extensions apply on the socket:
 - A request may carry a top-level `"client": "<id>"`. Documents it opens are held for that client.
 - `{"method":"attach","params":{"client":"<id>"}}` makes the connection that client's notification stream. When the client's last stream closes, its documents are released.
 
-`lectern rpc [--client ID] <method> [json-params]` is the one-shot form. It prints the `result`, or exits 2 and prints the `error`. `lectern subscribe --client ID` prints the attached stream line by line.
+`gloss rpc [--client ID] <method> [json-params]` is the one-shot form. It prints the `result`, or exits 2 and prints the `error`. `gloss subscribe --client ID` prints the attached stream line by line.
 
 | Method | Params | Result |
 | --- | --- | --- |
@@ -342,46 +342,46 @@ Errors:
 
 The golden transcript `core/tests/protocol/transcript.jsonl` pins every shape above.
 
-### 6.2 C ABI (`core/include/lectern.h`)
+### 6.2 C ABI (`core/include/gloss.h`)
 
 ```c
-typedef struct LecternDoc LecternDoc;                              // opaque
-typedef struct { const uint8_t *ptr; size_t len; } LecternStr;    // borrowed until the next call on the handle
-typedef struct { uint32_t id, len; uint8_t kind, level, changed, tasks_done; uint32_t tasks_total; uint8_t cont, _pad[3]; } LecternBlockInfo;  // cont: continuation chunk
+typedef struct GlossDoc GlossDoc;                              // opaque
+typedef struct { const uint8_t *ptr; size_t len; } GlossStr;    // borrowed until the next call on the handle
+typedef struct { uint32_t id, len; uint8_t kind, level, changed, tasks_done; uint32_t tasks_total; uint8_t cont, _pad[3]; } GlossBlockInfo;  // cont: continuation chunk
 
-int      lectern_open(const char *path, LecternDoc **out);
-void     lectern_close(LecternDoc *d);
-int      lectern_refresh(LecternDoc *d, LecternStr *changeset_json);      // len 0 when unchanged
-size_t   lectern_block_count(const LecternDoc *d);
-uint64_t lectern_version(const LecternDoc *d);
-size_t   lectern_blocks(const LecternDoc *d, size_t start, LecternBlockInfo *out, size_t cap);
-int64_t  lectern_find(const LecternDoc *d, uint32_t id);                // row, or -1
-int64_t  lectern_resolve(const LecternDoc *d, const char *anchor);      // row an anchor names, or -1
-int64_t  lectern_sync_seen(LecternDoc *d);                                // unseen after picking up other processes' marks, or -1
-int      lectern_window(LecternDoc *d, const char *anchor, uint32_t before, uint32_t after,
-                        uint32_t max_bytes, uint32_t flags /* LECTERN_OPS | LECTERN_SKIP_FRONT_MATTER | LECTERN_NO_TEXT */,
-                        LecternStr *json);
-int      lectern_block_source(const LecternDoc *d, uint32_t id, LecternStr *bytes);  // zero-copy from the snapshot
-int      lectern_summary(LecternDoc *d, LecternStr *json);
-int      lectern_outline(LecternDoc *d, uint32_t depth, LecternStr *json);
-int      lectern_progress(LecternDoc *d, LecternStr *json);
-int      lectern_search(LecternDoc *d, const char *query, uint32_t limit, LecternStr *json);
-int      lectern_toggle_task(LecternDoc *d, uint32_t id, uint32_t item, bool done, uint64_t expect_version, LecternStr *cs);
-int      lectern_set_status(LecternDoc *d, const char *key, const char *value, uint64_t expect_version, LecternStr *cs);
-int64_t  lectern_seen(LecternDoc *d, const uint32_t *ids, size_t n);   // NULL = all; returns unseen count
-const char *lectern_error_message(int code);
+int      gloss_open(const char *path, GlossDoc **out);
+void     gloss_close(GlossDoc *d);
+int      gloss_refresh(GlossDoc *d, GlossStr *changeset_json);      // len 0 when unchanged
+size_t   gloss_block_count(const GlossDoc *d);
+uint64_t gloss_version(const GlossDoc *d);
+size_t   gloss_blocks(const GlossDoc *d, size_t start, GlossBlockInfo *out, size_t cap);
+int64_t  gloss_find(const GlossDoc *d, uint32_t id);                // row, or -1
+int64_t  gloss_resolve(const GlossDoc *d, const char *anchor);      // row an anchor names, or -1
+int64_t  gloss_sync_seen(GlossDoc *d);                                // unseen after picking up other processes' marks, or -1
+int      gloss_window(GlossDoc *d, const char *anchor, uint32_t before, uint32_t after,
+                        uint32_t max_bytes, uint32_t flags /* GLOSS_OPS | GLOSS_SKIP_FRONT_MATTER | GLOSS_NO_TEXT */,
+                        GlossStr *json);
+int      gloss_block_source(const GlossDoc *d, uint32_t id, GlossStr *bytes);  // zero-copy from the snapshot
+int      gloss_summary(GlossDoc *d, GlossStr *json);
+int      gloss_outline(GlossDoc *d, uint32_t depth, GlossStr *json);
+int      gloss_progress(GlossDoc *d, GlossStr *json);
+int      gloss_search(GlossDoc *d, const char *query, uint32_t limit, GlossStr *json);
+int      gloss_toggle_task(GlossDoc *d, uint32_t id, uint32_t item, bool done, uint64_t expect_version, GlossStr *cs);
+int      gloss_set_status(GlossDoc *d, const char *key, const char *value, uint64_t expect_version, GlossStr *cs);
+int64_t  gloss_seen(GlossDoc *d, const uint32_t *ids, size_t n);   // NULL = all; returns unseen count
+const char *gloss_error_message(int code);
 ```
 
-Functions return 0 or a negative protocol code. A `LecternDoc` may be used by one thread at a time. Returned `LecternStr` values are borrowed and stay valid until the next call on the same `LecternDoc`. No panic crosses the ABI: every entry point catches panics and returns `-1` (`E_INTERNAL`). The library is built as `target/release/liblectern_core.a`.
+Functions return 0 or a negative protocol code. A `GlossDoc` may be used by one thread at a time. Returned `GlossStr` values are borrowed and stay valid until the next call on the same `GlossDoc`. No panic crosses the ABI: every entry point catches panics and returns `-1` (`E_INTERNAL`). The library is built as `target/release/libgloss_core.a`.
 
 ### 6.3 Reference clients
-Each client is one file of at most 150 lines, uses `lectern serve --stdio`, and covers `hello`, `open`, `window`, `subscribe` (callback or async iterator) and `close`. Each has a working example that prints a window and reprints it on change:
+Each client is one file of at most 150 lines, uses `gloss serve --stdio`, and covers `hello`, `open`, `window`, `subscribe` (callback or async iterator) and `close`. Each has a working example that prints a window and reprints it on change:
 
 | Client | Library | Example |
 | --- | --- | --- |
-| TypeScript (Node ≥ 22, no dependencies) | `clients/ts/lectern.ts`, 92 lines | `example.ts` |
-| Python (3.11+, stdlib only) | `clients/python/lectern.py`, 98 lines | `example.py` |
-| Swift (Foundation only) | `clients/swift/LecternClient.swift`, 92 lines | `main.swift` |
+| TypeScript (Node ≥ 22, no dependencies) | `clients/ts/gloss.ts`, 92 lines | `example.ts` |
+| Python (3.11+, stdlib only) | `clients/python/gloss.py`, 98 lines | `example.py` |
+| Swift (Foundation only) | `clients/swift/GlossClient.swift`, 92 lines | `main.swift` |
 
 All three were run live on 2026-12-04. Each printed the window, received the ChangeSet when the file was appended to, and reprinted the window.
 
@@ -393,8 +393,8 @@ These budgets are enforced by `bench/` ([METHODS.md §4](METHODS.md#4-measuremen
 | --- | --- | --- | --- |
 | B1 | Core index size | 24 B/block, no side tables | ✅ 24 B/block (asserted at compile time) |
 | B2 | Core heap for one 10 MB doc (snapshot pages excluded) | ≤ 4 MB | ✅ 0.87 MB (0.09 MB per MB; 4.4 MB at 50 MB) |
-| B3 | Lectern.app footprint, 10 MB doc | ≤ 1/5 of Typora's total footprint (app + the WebKit processes it is responsible for), and ≤ 60 MB absolute | ✅ Medians of 3, interleaved. At 1 MB, the size both render: Lectern 23.6 MB vs Typora 779 MB (1/33). At 10 MB: 25.1 vs 204.7 MB; at 50 MB: 31.9 vs 492.9 MB (Typora only shows "too large to render" at these sizes). `2026-12-04-typora-vs-lectern.md` |
-| B4 | Lectern.app marginal footprint | ≤ 1.5 MB per MB of document | ✅ about 0.16 MB per MB (23.4 MB at 1 MB → 38.7 MB at 100 MB) |
+| B3 | Gloss.app footprint, 10 MB doc | ≤ 1/5 of Typora's total footprint (app + the WebKit processes it is responsible for), and ≤ 60 MB absolute | ✅ Medians of 3, interleaved. At 1 MB, the size both render: Gloss 23.6 MB vs Typora 779 MB (1/33). At 10 MB: 25.1 vs 204.7 MB; at 50 MB: 31.9 vs 492.9 MB (Typora only shows "too large to render" at these sizes). `2026-12-04-typora-vs-gloss.md` |
+| B4 | Gloss.app marginal footprint | ≤ 1.5 MB per MB of document | ✅ about 0.16 MB per MB (23.4 MB at 1 MB → 38.7 MB at 100 MB) |
 | B5 | Daemon footprint, 20 open docs of 1 MB | ≤ 16 MB phys_footprint (RSS reported, not budgeted: it counts clean snapshot pages the kernel may drop) | ✅ 6.0 MB footprint (RSS 28 MB) |
 | B6 | Open → first drawn screen, 10 MB doc (Mac app); idle machine per METHODS | ≤ 80 ms | ✅ At the quietest load available (6.4–6.9): all 10 runs within budget, median 55 ms wall, 44.7 ms main-thread CPU. At load 12–16 the median was 59–61 ms; at 33–37 it was 101 ms. The wall time approaches the CPU time as load falls (`2026-12-04-mac.md`). |
 | B7 | Full index of 10 MB (snapshot + scan) | ≤ 40 ms | ✅ 13.8 ms (108 ms at 50 MB) |
@@ -404,7 +404,7 @@ These budgets are enforced by `bench/` ([METHODS.md §4](METHODS.md#4-measuremen
 | B11 | Scroll (decision 0006): 40 pt per 120 Hz frame, 1,200 frames | p99 frame ≤ 8.3 ms, no frame over | ✅ p99 3.3–4.3 ms in all 12 runs at 1 / 10 / 50 MB. No frame over at load 13. At load 33–37, 3 of 9 runs had one frame over (worst 17 ms) out of 1,200. |
 | B12 | `progress` result for a 40-task spec | ≤ 600 tokens, and ≤ 5% of a full read for a realistic spec | ✅ 129 tokens. 2% of a full read for a 24 KB spec; 20% for a bare 2.5 KB task list. |
 | B13 | Image memory (Mac) | Decoded-image LRU ≤ 24 MB whatever the image count | ✅ peak 23.2 MB over 500 images; footprint 30.7 MB after scrolling them all |
-| B14 | Capacity against Typora | Largest file rendered ≥ 10× Typora's. Files over 100 MB are not a target for now (Jay, 2026-12-04). | ✅ Typora refuses from 2 MB up (screenshots). Lectern passes every step to 100 MB on the median of 3 launches (≤ 1.9 s, at load 32): more than 50×. |
+| B14 | Capacity against Typora | Largest file rendered ≥ 10× Typora's. Files over 100 MB are not a target for now (Jay, 2026-12-04). | ✅ Typora refuses from 2 MB up (screenshots). Gloss passes every step to 100 MB on the median of 3 launches (≤ 1.9 s, at load 32): more than 50×. |
 | B15 | Seen store | 0 B per block in memory (a flag bit); ≤ 8 B per seen block on disk; 64 MB total on disk | ✅ by construction (§4.11) |
 
 All comparisons with Typora use the black-box harness on the same machine, the same corpus and the same day, with the Typora version recorded. A Typora update means the reference is run again before any comparison is claimed.
@@ -414,34 +414,34 @@ No number in a README, a report or a release note may claim more than the latest
 ## 8. Security and privacy
 
 - No component opens a network socket other than the daemon's Unix socket (directory mode 0700, socket 0600, and every connection's peer checked with `getpeereid` against the daemon's own uid).
-- Raw HTML is shown as text. Only local images are loaded (§4.10). Remote images are never fetched. Links are opened only on a press, only for `https:`, `http:` and `file:`, and always through the system or editor, never inside Lectern.
+- Raw HTML is shown as text. Only local images are loaded (§4.10). Remote images are never fetched. Links are opened only on a press, only for `https:`, `http:` and `file:`, and always through the system or editor, never inside Gloss.
 - Writes follow §4.6 only.
 - The plugin registers no `tool.call` guard and denies nothing. It only observes Write/Edit results for paths it has open.
 - Nothing is logged except to the debug log (plugin) or `--trace` stderr (CLI). Document content is never logged.
 
-## 9. Lectern for Mac
+## 9. Gloss for Mac
 
-Built in `mac/` (AppKit, Swift 6, SwiftPM, about 1.3 MB). The core is linked in-process as `liblectern_core.a` (D2). Architecture details are in `mac/README.md`; the reason for the block table is in decision 0004.
+Built in `mac/` (AppKit, Swift 6, SwiftPM, about 1.3 MB). The core is linked in-process as `libgloss_core.a` (D2). Architecture details are in `mac/README.md`; the reason for the block table is in decision 0004.
 
 - **Reading view:** a view-based `NSTableView` virtualised by block. It has one column and no header, selection or grid. Each row is one core block: a non-editable, selectable TextKit 1 `NSTextView` showing an attributed string built from the block's render ops. Only visible rows have views, and rows are recycled. The window has a full-size content view with a transparent titlebar.
-- **Fetching:** visible rows plus about one screen of overscan come in batches from `lectern_window(doc, "i:<row>", …, LECTERN_OPS)`. An LRU keeps at most 512 attributed blocks, keyed by block ID.
-- **Row heights:** each row's height is estimated from `LecternBlockInfo` until the block is laid out. Exact heights are then cached by ID, and the first visible block and its offset are restored when estimates are replaced.
+- **Fetching:** visible rows plus about one screen of overscan come in batches from `gloss_window(doc, "i:<row>", …, GLOSS_OPS)`. An LRU keeps at most 512 attributed blocks, keyed by block ID.
+- **Row heights:** each row's height is estimated from `GlossBlockInfo` until the block is laid out. Exact heights are then cached by ID, and the first visible block and its offset are restored when estimates are replaced.
 - **Anchoring:** before a ChangeSet is applied, the first visible block ID and its y-offset are recorded (with five fallbacks below it), then restored afterwards unless follow mode is on. With follow on (⌘L), the view goes to `focus`, or to the end when `tail` is set. Measured: text inserted above the viewport by an atomic rewrite left the visible text pixel-identical.
 - **Live updates:** `DispatchSource` watches the file (appends, in-place writes) and its folder (atomic replaces), debounced 30 ms. Measured: applying a change took 2.5–3.4 ms, and write → applied took 34–38 ms (target ≤ 50 ms, B8).
-- **Change marks:** a 3 pt accent bar in the left margin. ⌘] / ⌘[ go to the next / previous changed block, and ⌘⇧K marks all seen. A block fully visible for 1 s is reported with `lectern_seen`, batched to at most one call every 0.5 s.
-- **Tasks:** `["task", checked, item]` draws a checkbox. Clicking it calls `lectern_toggle_task` with the current version. On `E_VERSION` the view refreshes and says so.
+- **Change marks:** a 3 pt accent bar in the left margin. ⌘] / ⌘[ go to the next / previous changed block, and ⌘⇧K marks all seen. A block fully visible for 1 s is reported with `gloss_seen`, batched to at most one call every 0.5 s.
+- **Tasks:** `["task", checked, item]` draws a checkbox. Clicking it calls `gloss_toggle_task` with the current version. On `E_VERSION` the view refreshes and says so.
 - **Outline:** ⌘⇧O opens a sheet with headings and roll-ups, a filter field and ↑/↓; Return jumps. **Search:** ⌘F opens a find bar driven by the core's `search`. Hits are highlighted in visible rows only; Return, ⇧Return and ⌘G step through them.
 - **Images:** decoded at display size for drawn rows only, off the main thread, into a 24 MB LRU, with height reserved from the core's header size (§4.10). Remote images show `[image: alt · remote]` and open in the browser when clicked.
-- **Design bar:** the Typora reference in [PURPOSE.md](PURPOSE.md#design-reference-typora). Typeset text, no visible syntax, chrome hidden until called (the header fades in near the top edge or on a change), outline one key away. Lectern keeps its own look (warm paper / soft charcoal, one accent colour) and takes nothing from Typora's themes or bundle.
-- **Identity:** bundle ID `local.jay.lectern`, app name Lectern. It never claims Folio's (`com.quivent.enigma`) or Markup's (`local.jay.markup`) bundle IDs.
+- **Design bar:** the Typora reference in [PURPOSE.md](PURPOSE.md#design-reference-typora). Typeset text, no visible syntax, chrome hidden until called (the header fades in near the top edge or on a change), outline one key away. Gloss keeps its own look (warm paper / soft charcoal, one accent colour) and takes nothing from Typora's themes or bundle.
+- **Identity:** bundle ID `local.jay.gloss`, app name Gloss. It never claims Folio's (`com.quivent.enigma`) or Markup's (`local.jay.markup`) bundle IDs.
 - **Appearance:** system light/dark plus a manual toggle (⌘D; View › Use System Appearance resets). Body text in New York at 17 pt with about 1.5 line height, code in SF Mono at 14 pt, one accent colour.
 - **Column:** wide by default, like Typora's default proportions (Jay, 2026-12-04). The text fills the window minus about 40 pt of padding each side (about 24 pt when the window is narrow), up to about 880 pt of text width, and is centred beyond that. The default window is about 1000 × 760 pt. View › Column Width offers Wide (default), Narrow (about 68 characters) and Full; the choice is persisted, and ⌘0 cycles it. Code blocks and tables use the same width and scroll horizontally inside themselves. Only Typora's proportions are matched, by observation; nothing is taken from its bundle.
-- **Document types:** registers `net.daringfireball.markdown` and `.md`, `.markdown`, `.mdown` with the role *Viewer* (rank Alternate), never *Editor*, so it does not take over as the default editor from another app. Opens with `open -a Lectern file.md` or `lectern open --app file.md`.
+- **Document types:** registers `net.daringfireball.markdown` and `.md`, `.markdown`, `.mdown` with the role *Viewer* (rank Alternate), never *Editor*, so it does not take over as the default editor from another app. Opens with `open -a Gloss file.md` or `gloss open --app file.md`.
 
 - **Tabs** (decision 0010): every document opens as a tab of the front reader window, with native macOS tabs as in Typora. ⌥⌘O opens a separate window. The tab bar stays visible while there is more than one tab, and the top inset follows the window chrome.
 - **Folding:** a folded heading hides its section with `NSTableView.hideRows`. Folds are kept by heading ID and re-applied after every live update. Use option-click on a heading, or View › Fold Section (⌥⌘←), Unfold Section (⌥⌘→) and Unfold All (⌥⌘0). The heading shows "▸ n blocks folded". A jump into a folded section unfolds it.
 - **Folders:** opening or dropping a folder lists its Markdown files (two levels deep), newest first, with a filter; Return or a double click opens one.
-- **`lectern://open?path=…&anchor=…`:** a URL scheme that opens a document at an anchor (`b-<id>`, `h:<slug>`, `i:<row>`). `lectern open <file> --anchor A` and the pane's `/lectern app` use it.
+- **`gloss://open?path=…&anchor=…`:** a URL scheme that opens a document at an anchor (`b-<id>`, `h:<slug>`, `i:<row>`). `gloss open <file> --anchor A` and the pane's `/gloss app` use it.
 - **Links:** `#heading` and `#b-<id>` links work here and across documents. `path:42` and `#L42` open VS Code at the line when it's installed, otherwise the default app.
 - **Exercised on 2026-12-04** through the test driver (`--debug-commands`, synthesised events inside the process; see `mac/README.md`):
   - task clicks write the file and update progress;
@@ -463,11 +463,11 @@ Each decision is also recorded in `docs/decisions/` when the repository gets cod
 **D1. Change marks last across sessions, in a shared seen store (§4.11).**
 Seeing what changed since you last looked is the main point of change marks. That matters most when you come back after an agent has worked for hours or since yesterday, which is exactly when a session-only record has been lost. The store lives in Application Support, not beside the document, so it never clutters a repository. It holds hashes, never text. In memory it costs one bit per block. Both the Mac app and the pane read it, so seen in one is seen in the other. Rejected: `$.store` in the plugin, because only the pane could see it; a sidecar beside the document, because agents would commit it.
 
-**D2. Lectern.app embeds the core in-process and does not use the daemon.**
+**D2. Gloss.app embeds the core in-process and does not use the daemon.**
 Scrolling fetches windows on every frame, with a budget of 8.3 ms per frame at 120 Hz (B11). An IPC round trip and JSON copies would spend that budget, and render ops point straight into the memory-mapped file only inside the same process. The app also works when no daemon is running. The cost of two indexes when the app and the pane have the same file open is ≤ 24 B per block, about 2–3 MB for a 10 MB document at worst. That is small next to B3. State that has to be shared (seen marks) goes through the seen store (D1). Each process detects changes itself from the file system. Revisit only if a bench shows both open together breaking B2 or B3.
 
 **D3. Local images load in v1, decoded at display size in a bounded cache. Remote images never load (§4.10).**
 Agent reports carry charts, and the Typora reference shows images inline, so a reader without images would fall short of both the use case and the design bar. Decoding only windowed images at display size keeps memory bounded (B13) whatever the image count. In the pane the terminal reads PNG files itself, so no pixels pass through the plugin. Remote fetches stay out for privacy and because v1 has no network access.
 
-**D4. `present` never launches Lectern.app on its own.**
-When the unasked pane cannot be placed (under 144 columns, or 110 once the person has opened it before), the plugin raises a toast, records the report and returns `placed: false` (§5.4). A pane the person opens is placed at any width, so `/lectern` always works. `/lectern app` opens the app when the person wants it. Launching an app unasked steals focus and does nothing over SSH or on a remote surface. It would also take the choice of where to read away from the person.
+**D4. `present` never launches Gloss.app on its own.**
+When the unasked pane cannot be placed (under 144 columns, or 110 once the person has opened it before), the plugin raises a toast, records the report and returns `placed: false` (§5.4). A pane the person opens is placed at any width, so `/gloss` always works. `/gloss app` opens the app when the person wants it. Launching an app unasked steals focus and does nothing over SSH or on a remote surface. It would also take the choice of where to read away from the person.

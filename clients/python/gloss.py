@@ -1,6 +1,6 @@
-"""Lectern protocol client (Python 3.11+, stdlib only).
+"""Gloss protocol client (Python 3.11+, stdlib only).
 
-Spawns `lectern serve --stdio` and speaks JSON-RPC 2.0, one message per line.
+Spawns `gloss serve --stdio` and speaks JSON-RPC 2.0, one message per line.
 """
 from __future__ import annotations
 
@@ -13,16 +13,16 @@ import threading
 from typing import Any, Callable, Iterator
 
 
-class LecternError(Exception):
+class GlossError(Exception):
     def __init__(self, code: int, message: str, name: str = ""):
         super().__init__(message)
         self.code, self.name = code, name
 
 
-class Lectern:
+class Gloss:
     def __init__(self, bin: str | None = None):
         self._proc = subprocess.Popen(
-            [bin or os.environ.get("LECTERN_BIN", "lectern"), "serve", "--stdio"],
+            [bin or os.environ.get("GLOSS_BIN", "gloss"), "serve", "--stdio"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
         )
         self._ids = itertools.count(1)
@@ -42,7 +42,7 @@ class Lectern:
                 for fn in list(self._listeners):
                     fn(msg["method"], msg.get("params", {}))
         for q in self._pending.values():
-            q.put({"error": {"code": -1, "message": "lectern exited"}})
+            q.put({"error": {"code": -1, "message": "gloss exited"}})
 
     def call(self, method: str, **params: Any) -> Any:
         i = next(self._ids)
@@ -54,7 +54,7 @@ class Lectern:
         msg = q.get()
         if "error" in msg:
             e = msg["error"]
-            raise LecternError(e["code"], e["message"], e.get("data", {}).get("name", ""))
+            raise GlossError(e["code"], e["message"], e.get("data", {}).get("name", ""))
         return msg["result"]
 
     def hello(self) -> dict:

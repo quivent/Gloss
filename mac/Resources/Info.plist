@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
-	<string>Lectern</string>
+	<string>Gloss</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.jay.lectern</string>
+	<string>local.jay.gloss</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Lectern</string>
+	<string>Gloss</string>
 	<key>CFBundleDisplayName</key>
-	<string>Lectern</string>
+	<string>Gloss</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -31,15 +31,15 @@
 	<key>NSSupportsSuddenTermination</key>
 	<false/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Lectern, a live Markdown reader.</string>
+	<string>Gloss, a live Markdown reader.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>local.jay.lectern</string>
+			<string>local.jay.gloss</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>lectern</string>
+				<string>gloss</string>
 			</array>
 		</dict>
 	</array>

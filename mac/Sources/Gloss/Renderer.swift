@@ -245,7 +245,7 @@ final class Renderer {
         att.attachmentCell = CheckCell(checked: checked)
         let s = NSMutableAttributedString(attachment: att)
         var a = attrs()
-        a[.lecternTask] = "\(item):\(checked ? 1 : 0)"
+        a[.glossTask] = "\(item):\(checked ? 1 : 0)"
         a[.cursor] = NSCursor.pointingHand
         s.addAttributes(a, range: NSRange(location: 0, length: s.length))
         if pendingMarker {

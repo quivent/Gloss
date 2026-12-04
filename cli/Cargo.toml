@@ -1,17 +1,17 @@
 [package]
-name = "lectern-cli"
+name = "gloss-cli"
 version.workspace = true
 edition.workspace = true
 
 [[bin]]
-name = "lectern"
+name = "gloss"
 path = "src/main.rs"
 
 [dependencies]
-lectern-core = { path = "../core" }
+gloss-core = { path = "../core" }
 serde_json = "1"
 notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
 libc = "0.2"
 
 [dev-dependencies]
-lectern-core = { path = "../core" }
+gloss-core = { path = "../core" }

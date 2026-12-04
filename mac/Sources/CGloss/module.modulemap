@@ -1,0 +1,4 @@
+module CGloss [system] {
+    header "../../../core/include/gloss.h"
+    export *
+}

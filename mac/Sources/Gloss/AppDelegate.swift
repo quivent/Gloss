@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var driver: DebugDriver?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        if let mode = UserDefaults.standard.string(forKey: "LecternAppearance") {
+        if let mode = UserDefaults.standard.string(forKey: "GlossAppearance") {
             NSApp.appearance = NSAppearance(named: mode == "dark" ? .darkAqua : .aqua)
         }
         NSApp.mainMenu = buildMenu()
@@ -52,9 +52,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         openInNewWindow = false
     }
 
-    /// `lectern://open?path=<file>&anchor=<b-…|h:slug|i:row>`: opens a document at
-    /// a position (the pane's `/lectern app`, `lectern open --app --anchor`).
-    private func openLecternURL(_ u: URL) {
+    /// `gloss://open?path=<file>&anchor=<b-…|h:slug|i:row>`: opens a document at
+    /// a position (the pane's `/gloss app`, `gloss open --app --anchor`).
+    private func openGlossURL(_ u: URL) {
         let items = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems ?? []
         guard let path = items.first(where: { $0.name == "path" })?.value else { return }
         let anchor = items.first(where: { $0.name == "anchor" })?.value
@@ -82,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// Single window per document (keyed by real path).
     func open(_ url: URL, fragment: String? = nil) {
         openedAny = true
-        if url.scheme == "lectern" { openLecternURL(url); return }
+        if url.scheme == "gloss" { openGlossURL(url); return }
         var isDir: ObjCBool = false
         if url.isFileURL, FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
             openFolder(url)
@@ -132,7 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
         } catch {
             let alert = NSAlert()
-            alert.messageText = "Lectern could not open “\(url.lastPathComponent)”"
+            alert.messageText = "Gloss could not open “\(url.lastPathComponent)”"
             alert.informativeText = "\(error)"
             alert.runModal()
         }
@@ -153,7 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func toggleDarkMode(_ sender: Any?) {
         let dark = !(NSApp.effectiveAppearance.isDark)
         NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        UserDefaults.standard.set(dark ? "dark" : "light", forKey: "LecternAppearance")
+        UserDefaults.standard.set(dark ? "dark" : "light", forKey: "GlossAppearance")
     }
 
     @objc func setColumnWidth(_ sender: NSMenuItem) {
@@ -181,7 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc func useSystemAppearance(_ sender: Any?) {
         NSApp.appearance = nil
-        UserDefaults.standard.removeObject(forKey: "LecternAppearance")
+        UserDefaults.standard.removeObject(forKey: "GlossAppearance")
     }
 
     // MARK: debug hooks for launch tests: SIGUSR1 writes a PNG of each window beside the debug file.
@@ -236,14 +236,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             top.submenu = m
             main.addItem(top)
         }
-        submenu("Lectern", [
-            item("About Lectern", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+        submenu("Gloss", [
+            item("About Gloss", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
-            item("Hide Lectern", #selector(NSApplication.hide(_:)), "h"),
+            item("Hide Gloss", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
             .separator(),
-            item("Quit Lectern", #selector(NSApplication.terminate(_:)), "q"),
+            item("Quit Gloss", #selector(NSApplication.terminate(_:)), "q"),
         ])
         submenu("File", [
             item("Open…", #selector(openDocument(_:)), "o"),

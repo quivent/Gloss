@@ -28,18 +28,18 @@ import type {
 
 type $ = EngineInterface
 
-export const PANE = 'lectern'
+export const PANE = 'gloss'
 export const MAX_REPORTS = 50
 export const MAX_BYTES = 60_000
 export const BASIC_READ = 32_768
 
 // Change a tag whenever the stored type changes (CLAUDE.md, §5.2).
-export const docAtom = atom({ plugin: 'lectern', key: 'doc' } as const, null, { shape: 'doc-4' })
-export const followAtom = atom({ plugin: 'lectern', key: 'follow' } as const, false, {
+export const docAtom = atom({ plugin: 'gloss', key: 'doc' } as const, null, { shape: 'doc-4' })
+export const followAtom = atom({ plugin: 'gloss', key: 'follow' } as const, false, {
   shape: 'follow-1',
 })
-export const viewAtom = atom({ plugin: 'lectern', key: 'view' } as const, 'doc', { shape: 'view-2' })
-export const reportsAtom = atom({ plugin: 'lectern', key: 'reports' } as const, [], {
+export const viewAtom = atom({ plugin: 'gloss', key: 'view' } as const, 'doc', { shape: 'view-2' })
+export const reportsAtom = atom({ plugin: 'gloss', key: 'reports' } as const, [], {
   shape: 'reports-1',
 })
 
@@ -63,7 +63,7 @@ export function getReports($: $): Promise<Report[]> {
 // ---------------------------------------------------------------- backend
 
 export type Ctx = {
-  /** Null in degraded mode (no `lectern` binary). */
+  /** Null in degraded mode (no `gloss` binary). */
   be: Backend | null
   cwd: string
 }
@@ -95,7 +95,7 @@ function wait($: $, ms: number): Promise<void> {
 }
 
 /**
- * One `lectern subscribe --client <session id>` for the session's life,
+ * One `gloss subscribe --client <session id>` for the session's life,
  * started again (with backoff) when it ends. Its lines are notifications.
  */
 function startStream($: $, be: Backend): void {
@@ -123,7 +123,7 @@ function startStream($: $, be: Backend): void {
           }
         }
       } catch (err) {
-        $.ui.log(`lectern subscribe: ${String(err)}`, { to: 'debug' })
+        $.ui.log(`gloss subscribe: ${String(err)}`, { to: 'debug' })
       }
       await wait($, delay)
       delay = Math.min(delay * 2, 30_000)
@@ -241,7 +241,7 @@ export async function onDoc<T>(
   params: (d: Doc) => Record<string, unknown>,
 ): Promise<T> {
   const { be } = await ready($)
-  if (be === null) throw new RpcError('E_DEGRADED', 'lectern binary not installed', -1)
+  if (be === null) throw new RpcError('E_DEGRADED', 'gloss binary not installed', -1)
   const d = await read($, docAtom)
   if (d === null) throw new RpcError('E_NO_DOC', 'no document is open', -1)
   try {
@@ -356,7 +356,7 @@ export async function closeDoc($: $): Promise<void> {
   await $.ui.close({ id: PANE })
 }
 
-/** `lectern rpc refresh` and apply; degraded, a new version (mtime) redraws. */
+/** `gloss rpc refresh` and apply; degraded, a new version (mtime) redraws. */
 export async function refreshDoc($: $): Promise<void> {
   if (await isDegraded($)) {
     const d = await read($, docAtom)
@@ -508,7 +508,7 @@ export async function toggleTask($: $, block: string, item: number, done: boolea
 
       return
     }
-    $.ui.toast(`lectern: ${err instanceof Error ? err.message : String(err)}`)
+    $.ui.toast(`gloss: ${err instanceof Error ? err.message : String(err)}`)
   }
 }
 
@@ -545,7 +545,7 @@ export async function fetchWindow($: $, d: Doc, rows: number, ops: boolean): Pro
   const key = `${d.doc}:${d.version}:${d.changed}:${d.anchor}:${blocks}:${ops}:${fold.join(',')}`
   if (windowCache?.key === key) return windowCache.value
   const { be } = await ready($)
-  if (be === null) throw new RpcError('E_DEGRADED', 'lectern binary not installed', -1)
+  if (be === null) throw new RpcError('E_DEGRADED', 'gloss binary not installed', -1)
   const ask = (anchor: string) =>
     rpc<WindowResult>($, be, 'window', {
       doc: d.doc,
@@ -585,7 +585,7 @@ export async function fetchOutline($: $, depth: number): Promise<OutlineResult> 
 /** For the model tools: one-shot by path (the daemon opens and closes it). */
 export async function byPath<T>($: $, method: string, path: string, extra: Record<string, unknown> = {}): Promise<T> {
   const { be, cwd } = await ready($)
-  if (be === null) throw new RpcError('E_DEGRADED', 'lectern binary not installed', -1)
+  if (be === null) throw new RpcError('E_DEGRADED', 'gloss binary not installed', -1)
 
   return rpc<T>($, be, method, { path: resolvePath(cwd, path), ...extra })
 }

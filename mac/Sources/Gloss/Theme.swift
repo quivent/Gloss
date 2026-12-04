@@ -13,7 +13,7 @@ private func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> NSColor {
             blue: CGFloat(hex & 0xff) / 255, alpha: a)
 }
 
-/// Lectern's own look: warm paper, ink, one accent (change marks and progress only).
+/// Gloss's own look: warm paper, ink, one accent (change marks and progress only).
 enum Theme {
     static let background = dynamic(rgb(0xFAF8F4), rgb(0x1D1D1F))
     static let text = dynamic(rgb(0x24221F), rgb(0xE4E1DA))
@@ -82,8 +82,8 @@ enum ColumnMode: String, CaseIterable {
     case wide, narrow, full
 
     static var current: ColumnMode {
-        get { ColumnMode(rawValue: UserDefaults.standard.string(forKey: "LecternColumnWidth") ?? "") ?? .wide }
-        set { UserDefaults.standard.set(newValue.rawValue, forKey: "LecternColumnWidth") }
+        get { ColumnMode(rawValue: UserDefaults.standard.string(forKey: "GlossColumnWidth") ?? "") ?? .wide }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "GlossColumnWidth") }
     }
 
     var title: String {

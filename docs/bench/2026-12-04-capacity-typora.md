@@ -4,7 +4,7 @@
 - Machine: Mac16,1 (Apple M4)
 - OS: macOS 15.7.5
 - Commit: uncommitted
-- Command: `target/release/lectern-bench capacity /Applications/Typora.app --max 100`
+- Command: `target/release/gloss-bench capacity /Applications/Typora.app --max 100`
 
 ```json
 {
@@ -21,7 +21,7 @@
         "alive": true,
         "app_footprint_bytes": 31884416,
         "bytes": 1000024,
-        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/lectern-bench-59107/cap-1m.md",
+        "file": "/private/var/folders/jr/v0r5p12d4wd23287rz1r_bl00000gn/T/gloss-bench-59107/cap-1m.md",
         "helper_attribution": "WebKit processes macOS holds the app responsible for (responsibility_get_pid_responsible_for_pid)",
         "helper_processes": [
           {

@@ -1,16 +1,16 @@
-// Lectern protocol client for Swift (Foundation only). Spawns
-// `lectern serve --stdio` and speaks JSON-RPC 2.0, one message per line.
-// Embedding the core in-process instead? Link liblectern_core.a and use
-// core/include/lectern.h (see mac/ for an example).
+// Gloss protocol client for Swift (Foundation only). Spawns
+// `gloss serve --stdio` and speaks JSON-RPC 2.0, one message per line.
+// Embedding the core in-process instead? Link libgloss_core.a and use
+// core/include/gloss.h (see mac/ for an example).
 import Foundation
 
-public struct LecternError: Error, CustomStringConvertible {
+public struct GlossError: Error, CustomStringConvertible {
     public let code: Int
     public let message: String
     public var description: String { "\(code) \(message)" }
 }
 
-public final class LecternClient: @unchecked Sendable {
+public final class GlossClient: @unchecked Sendable {
     private let proc = Process()
     private let input = Pipe()
     private let output = Pipe()
@@ -20,7 +20,7 @@ public final class LecternClient: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer = Data()
 
-    public init(bin: String = ProcessInfo.processInfo.environment["LECTERN_BIN"] ?? "lectern") throws {
+    public init(bin: String = ProcessInfo.processInfo.environment["GLOSS_BIN"] ?? "gloss") throws {
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         proc.arguments = [bin, "serve", "--stdio"]
         proc.standardInput = input
@@ -43,7 +43,7 @@ public final class LecternClient: @unchecked Sendable {
             if let id = msg["id"] as? Int {
                 lock.lock(); let cb = pending.removeValue(forKey: id); lock.unlock()
                 if let e = msg["error"] as? [String: Any] {
-                    cb?(.failure(LecternError(code: e["code"] as? Int ?? -1, message: e["message"] as? String ?? "")))
+                    cb?(.failure(GlossError(code: e["code"] as? Int ?? -1, message: e["message"] as? String ?? "")))
                 } else {
                     cb?(.success(msg["result"] ?? NSNull()))
                 }
@@ -58,7 +58,7 @@ public final class LecternClient: @unchecked Sendable {
     @discardableResult
     public func call(_ method: String, _ params: [String: Any] = [:]) throws -> Any {
         let sem = DispatchSemaphore(value: 0)
-        var result: Result<Any, Error> = .failure(LecternError(code: -1, message: "no reply"))
+        var result: Result<Any, Error> = .failure(GlossError(code: -1, message: "no reply"))
         lock.lock()
         let id = nextID; nextID += 1
         pending[id] = { result = $0; sem.signal() }
