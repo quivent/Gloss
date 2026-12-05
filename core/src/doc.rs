@@ -103,6 +103,20 @@ impl Anchor {
     }
 }
 
+/// Where an edit goes (SPECIFICATION §4.6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditAt {
+    /// Replace this block's source; empty text deletes the block.
+    Block(u32),
+    /// Insert new blocks after this one.
+    After(u32),
+    /// Insert new blocks at the top, after any front matter.
+    Top,
+}
+
+/// The largest text one edit may write.
+pub const MAX_EDIT: usize = 4 << 20;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ChangeSet {
     pub version: u64,
@@ -1072,6 +1086,76 @@ impl Doc {
     }
 
     /// What the reader wrote themselves carries no change mark.
+    /// Edits the document's source (SPECIFICATION §4.6): replaces a block
+    /// (empty text deletes it, with its separating blank line), or inserts new
+    /// blocks after one, or at the top after any front matter. Same guarantees
+    /// as every write: version and fingerprint checked, symbolic links refused,
+    /// bytes spliced (the rest of the file, invalid UTF-8 included, is kept),
+    /// the file's line endings used, and the fingerprint re-checked just before
+    /// the rename, so an agent's write that lands meanwhile is never lost.
+    pub fn edit(&mut self, at: EditAt, text: &str, expect_version: u64) -> Result<ChangeSet> {
+        if text.len() > MAX_EDIT {
+            return Err(Error::Protocol("the new text is over 4 MB".into()));
+        }
+        self.check_writable(expect_version)?;
+        let cur = fs::read(&self.real)?;
+        if cur.len() != self.src.len() || cur[..] != self.src[..] {
+            return Err(Error::Version);
+        }
+        let crlf = cur.windows(2).position(|w| w == b"\r\n").map(|p| !cur[..p].contains(&b'\n')).unwrap_or(false);
+        let eol: &[u8] = if crlf { b"\r\n" } else { b"\n" };
+        // The new text: no blank lines at its ends, its line endings the file's.
+        // Text that is only whitespace counts as empty: it deletes.
+        let body = if text.trim().is_empty() { "" } else { text.trim_start_matches(['\n', '\r']).trim_end_matches(['\n', '\r']) };
+        let mut new = Vec::with_capacity(body.len() + 16);
+        for (i, line) in body.split('\n').enumerate() {
+            if i > 0 {
+                new.extend_from_slice(eol);
+            }
+            new.extend_from_slice(line.strip_suffix('\r').unwrap_or(line).as_bytes());
+        }
+        let gap = [eol, eol].concat();
+        let (start, end, insert): (usize, usize, Vec<u8>) = match at {
+            EditAt::Block(id) => {
+                let bi = self.find(id).ok_or(Error::BadAnchor)?;
+                let b = self.blocks[bi];
+                if !new.is_empty() {
+                    (b.offset as usize, b.end(), new)
+                } else if let Some(next) = self.blocks.get(bi + 1) {
+                    (b.offset as usize, next.offset as usize, Vec::new())
+                } else if bi > 0 {
+                    (self.blocks[bi - 1].end(), b.end(), Vec::new())
+                } else {
+                    (b.offset as usize, b.end(), Vec::new())
+                }
+            }
+            EditAt::After(id) => {
+                if new.is_empty() {
+                    return Err(Error::Protocol("nothing to insert".into()));
+                }
+                let b = self.blocks[self.find(id).ok_or(Error::BadAnchor)?];
+                (b.end(), b.end(), [gap.clone(), new].concat())
+            }
+            EditAt::Top => {
+                if new.is_empty() {
+                    return Err(Error::Protocol("nothing to insert".into()));
+                }
+                match self.blocks.first() {
+                    Some(fm) if fm.kind() == Kind::FrontMatter => (fm.end(), fm.end(), [gap.clone(), new].concat()),
+                    Some(first) => (first.offset as usize, first.offset as usize, [new, gap.clone()].concat()),
+                    None => (0, cur.len(), [new, eol.to_vec()].concat()),
+                }
+            }
+        };
+        let mut out = Vec::with_capacity(cur.len() - (end - start) + insert.len());
+        out.extend_from_slice(&cur[..start]);
+        out.extend_from_slice(&insert);
+        out.extend_from_slice(&cur[end..]);
+        self.write_atomic(&out)?;
+        let cs = self.refresh()?.unwrap_or_else(|| self.empty_changeset());
+        Ok(self.own_write_seen(cs))
+    }
+
     fn own_write_seen(&mut self, mut cs: ChangeSet) -> ChangeSet {
         let mut ids: Vec<u32> = cs.changed.clone();
         ids.extend(cs.inserted.iter().map(|x| x.0));

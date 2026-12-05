@@ -64,7 +64,7 @@ fn no_request_panics() {
             .map(|a| a.iter().filter_map(|b| b["id"].as_str().map(String::from)).collect())
             .unwrap_or_default();
         let version = open["result"]["version"].as_u64().unwrap_or(1);
-        let methods = ["window", "outline", "progress", "search", "block", "refresh", "toggle_task", "set_status", "seen", "subscribe", "stats"];
+        let methods = ["window", "outline", "progress", "search", "block", "refresh", "toggle_task", "set_status", "edit", "seen", "subscribe", "stats"];
         for k in 0..40 {
             let m = *r.pick(&methods);
             let anchor = match r.below(5) {
@@ -82,7 +82,14 @@ fn no_request_panics() {
                 "block": block, "item": r.below(4), "done": r.below(2) == 0, "expect_version": version,
                 "key": *r.pick(&["status", "owner", "title", "updated"]), "value": "v", "depth": r.below(8),
                 "fold": ids.iter().filter(|_| r.below(4) == 0).cloned().collect::<Vec<_>>(),
+                "text": String::from_utf8_lossy(r.pick(PIECES)).repeat(r.below(4) as usize),
             });
+            if m == "edit" && r.below(3) == 0 {
+                // Sometimes insert instead of replace: after a block, or at the top.
+                let place = if r.below(2) == 0 { json!("top") } else { json!(block.clone()) };
+                params.as_object_mut().unwrap().remove("block");
+                params["after"] = place;
+            }
             if r.below(6) == 0 {
                 let keys = ["doc", "anchor", "before", "block", "item", "query", "expect_version", "max_bytes"];
                 params[*r.pick(&keys)] = junk(&mut r);

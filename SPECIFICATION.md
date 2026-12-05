@@ -128,9 +128,15 @@ The fixed-seed suite (`core/tests/incremental.rs`) checks three things: the incr
 `tail: true` means the change touched the last block, so follow mode scrolls to the end.
 
 ### 4.6 Writes
-There are only two write operations:
+There are three write operations:
 - `toggle_task(doc, block_id, item_index, done, expect_version)`
 - `set_status(doc, key, value, expect_version)`, where `key ∈ {status, owner, updated, progress}` and the file has front matter or the call creates it
+- `edit(doc, at, text, expect_version)` (decision 0013). `at` is one of:
+  - a block: replace its source; text that is empty or only whitespace deletes the block and its separating blank line;
+  - after a block: insert new blocks after it;
+  - the top: insert new blocks after any front matter.
+
+  The new text loses blank lines at its ends and takes the file's line endings. It is at most 4 MB.
 
 Procedure:
 1. Refuse with `E_VERSION` if `expect_version` is stale or the file's fingerprint has moved. Refuse with `E_SYMLINK` if the path is a symbolic link.
@@ -312,6 +318,7 @@ The transport is one JSON object per line (UTF-8, `\n`), over stdio (`gloss serv
 | `refresh` | `{ doc }` | `ChangeSet \| null` |
 | `toggle_task` | `{ doc, block, item, done, expect_version }` | `ChangeSet` |
 | `set_status` | `{ doc, key, value, expect_version }` | `ChangeSet`. `key` is one of `status`, `owner`, `updated`, `progress`. |
+| `edit` | `{ doc, block \| after, text, expect_version }`: `block` replaces that block (empty text deletes it); `after` is a block id or `"top"` | `ChangeSet` (§4.6) |
 | `subscribe` / `unsubscribe` | `{ doc }` | `true`. Subscribed clients get `changed` notifications. |
 | `seen` | `{ doc, blocks? }` (all if absent) | `{ changed: n }` (blocks still unseen) |
 | `close` | `{ doc }` | `true` |

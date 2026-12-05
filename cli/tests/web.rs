@@ -219,3 +219,31 @@ fn streams_changes_as_server_sent_events() {
     }
     assert!(seen, "a changed notification arrived as an SSE data line");
 }
+
+#[test]
+fn edits_through_the_bridge_and_creates_documents_safely() {
+    let w = start("edit");
+    let origin = format!("http://127.0.0.1:{}", w.port);
+    let cookie = session(&w);
+    let docs = w.dir.join("docs");
+    let path = docs.join("new.md");
+    // Create: a new Markdown file, never over an existing one, never outside a folder that exists.
+    let body = |p: &std::path::Path| format!(r#"{{"path":"{}"}}"#, p.display());
+    let made = post(&w, "/api/new", &body(&path), Some(&cookie), Some(&origin));
+    assert_eq!(made.status, 200, "{}", made.body);
+    assert_eq!(post(&w, "/api/new", &body(&path), Some(&cookie), Some(&origin)).status, 409);
+    assert_eq!(post(&w, "/api/new", &body(&docs.join("no/such/x.md")), Some(&cookie), Some(&origin)).status, 404);
+    assert_eq!(post(&w, "/api/new", &body(&docs.join("x.txt")), Some(&cookie), Some(&origin)).status, 400);
+    assert_eq!(post(&w, "/api/new", &body(&docs.join("y.md")), None, Some(&origin)).status, 403, "a session is required");
+    // Edit: insert at the top of the empty document, then replace that block.
+    let open = post(&w, "/api/rpc", &format!(r#"{{"client":"editclient01","method":"open","params":{{"path":"{}"}}}}"#, path.display()), Some(&cookie), Some(&origin));
+    let doc = open.body.split("\"doc\":").nth(1).unwrap().split(|c: char| !c.is_ascii_digit()).next().unwrap().to_string();
+    let version = |b: &str| b.split("\"version\":").nth(1).unwrap().split(|c: char| !c.is_ascii_digit()).next().unwrap().to_string();
+    let v = version(&open.body);
+    let ins = post(&w, "/api/rpc", &format!(r##"{{"client":"editclient01","method":"edit","params":{{"doc":{doc},"after":"top","text":"# Hello","expect_version":{v}}}}}"##), Some(&cookie), Some(&origin));
+    assert_eq!(ins.status, 200, "{}", ins.body);
+    assert!(ins.body.contains("\"result\""), "{}", ins.body);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "# Hello\n");
+    let stale = post(&w, "/api/rpc", &format!(r#"{{"client":"editclient01","method":"edit","params":{{"doc":{doc},"after":"top","text":"x","expect_version":{v}}}}}"#), Some(&cookie), Some(&origin));
+    assert!(stale.body.contains("-32002"), "a stale version is refused: {}", stale.body);
+}

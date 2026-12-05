@@ -375,6 +375,29 @@ pub unsafe extern "C" fn gloss_set_status(d: *mut GlossDoc, key: *const c_char, 
     unsafe { with_json(d, out, move |doc| { let cs = doc.set_status(&k, &v, expect_version)?; Ok(Some(api::changeset_with_meta(0, &cs, doc))) }) }
 }
 
+/// # Safety
+/// Valid handle; `text` NUL-terminated UTF-8; `out` valid or null.
+/// `at`: 0 replaces block `id` (empty text deletes it), 1 inserts after block
+/// `id`, 2 inserts at the top after any front matter (`id` ignored).
+#[no_mangle]
+pub unsafe extern "C" fn gloss_edit(d: *mut GlossDoc, at: u32, id: u32, text: *const c_char, expect_version: u64, out: *mut GlossStr) -> i32 {
+    if text.is_null() {
+        return code(&Error::Protocol("null argument".into()));
+    }
+    // SAFETY: NUL-terminated string per contract.
+    let Ok(t) = unsafe { CStr::from_ptr(text) }.to_str().map(str::to_owned) else {
+        return code(&Error::Protocol("text is not UTF-8".into()));
+    };
+    let at = match at {
+        0 => crate::doc::EditAt::Block(id),
+        1 => crate::doc::EditAt::After(id),
+        2 => crate::doc::EditAt::Top,
+        _ => return code(&Error::Protocol("unknown edit place".into())),
+    };
+    // SAFETY: forwarded contract.
+    unsafe { with_json(d, out, move |doc| { let cs = doc.edit(at, &t, expect_version)?; Ok(Some(api::changeset_with_meta(0, &cs, doc))) }) }
+}
+
 #[no_mangle]
 pub extern "C" fn gloss_error_message(code: i32) -> *const c_char {
     let s: &'static [u8] = match code {

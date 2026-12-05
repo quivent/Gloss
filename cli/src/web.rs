@@ -23,7 +23,7 @@ use std::thread;
 use std::time::Duration;
 
 const RPC_METHODS: &[&str] = &[
-    "hello", "open", "window", "outline", "progress", "search", "block", "tasks", "refresh", "toggle_task", "set_status",
+    "hello", "open", "window", "outline", "progress", "search", "block", "tasks", "refresh", "toggle_task", "set_status", "edit",
     "subscribe", "unsubscribe", "seen", "close",
 ];
 const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; \
@@ -103,6 +103,7 @@ fn handle(web: &Web, req: Req, mut s: TcpStream) -> io::Result<()> {
                 ("POST", "/api/open") => open_external(&req, &mut s),
                 ("GET", "/api/files") => files(&req, &mut s),
                 ("POST", "/api/reveal") => reveal(&req, &mut s),
+                ("POST", "/api/new") => new_document(&req, &mut s),
                 _ => reply(&mut s, 404, "text/plain", b"not found", &[]),
             }
         }
@@ -305,6 +306,29 @@ fn files(req: &Req, s: &mut TcpStream) -> io::Result<()> {
 fn is_markdown(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     [".md", ".markdown", ".mdown", ".mkd"].iter().any(|x| lower.ends_with(x))
+}
+
+/// Creates an empty Markdown document: never over an existing file, only in a
+/// folder that exists, only with a Markdown name.
+fn new_document(req: &Req, s: &mut TcpStream) -> io::Result<()> {
+    let Ok(body) = serde_json::from_slice::<Value>(&req.body) else { return reply(s, 400, "text/plain", b"bad json", &[]) };
+    let raw = body.get("path").and_then(Value::as_str).unwrap_or("");
+    let path = match (raw.strip_prefix("~/"), std::env::var_os("HOME")) {
+        (Some(rest), Some(home)) => Path::new(&home).join(rest),
+        _ => PathBuf::from(raw),
+    };
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if !path.is_absolute() || !is_markdown(&name) || name.starts_with('.') {
+        return json_reply(s, 400, &json!({"created": false, "reason": "give a full path ending in .md"}));
+    }
+    if !path.parent().is_some_and(Path::is_dir) {
+        return json_reply(s, 404, &json!({"created": false, "reason": "that folder does not exist"}));
+    }
+    match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+        Ok(_) => json_reply(s, 200, &json!({"created": true, "path": path.to_string_lossy()})),
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => json_reply(s, 409, &json!({"created": false, "reason": "a file with that name already exists"})),
+        Err(_) => json_reply(s, 500, &json!({"created": false, "reason": "the file could not be created"})),
+    }
 }
 
 /// Shows a file in the Finder.

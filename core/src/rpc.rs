@@ -218,6 +218,22 @@ impl Server {
                 self.notify(n, &v, notices);
                 Ok(v)
             }
+            "edit" => {
+                let n = self.resolve_doc(p, client, notices)?;
+                let at = match (p_str(p, "block"), p_str(p, "after")) {
+                    (Some(b), None) => crate::doc::EditAt::Block(parse_id(b).ok_or(Error::BadAnchor)?),
+                    (None, Some("top")) => crate::doc::EditAt::Top,
+                    (None, Some(a)) => crate::doc::EditAt::After(parse_id(a).ok_or(Error::BadAnchor)?),
+                    _ => return Err(Error::Protocol("give either block or after".into())),
+                };
+                let text = p_str(p, "text").ok_or_else(|| Error::Protocol("text required".into()))?.to_string();
+                let ev = p_u64(p, "expect_version").ok_or_else(|| Error::Protocol("expect_version required".into()))?;
+                let e = self.entry(n)?;
+                let cs = e.doc.edit(at, &text, ev)?;
+                let v = api::changeset_with_meta(n, &cs, &e.doc);
+                self.notify(n, &v, notices);
+                Ok(v)
+            }
             "set_status" => {
                 let n = self.resolve_doc(p, client, notices)?;
                 let key = p_str(p, "key").ok_or_else(|| Error::Protocol("key required".into()))?.to_string();

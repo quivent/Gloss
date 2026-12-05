@@ -69,6 +69,14 @@ int64_t gloss_find(const GlossDoc *d, uint32_t id);
 /* key: status | owner | updated | progress. */
 int  gloss_set_status(GlossDoc *d, const char *key, const char *value,
                         uint64_t expect_version, GlossStr *changeset_json);
+/* Edits the source. at: GLOSS_EDIT_BLOCK replaces block id (empty text deletes
+ * it), GLOSS_EDIT_AFTER inserts after block id, GLOSS_EDIT_TOP inserts at the
+ * top after any front matter. text is UTF-8. Same checks as every write. */
+#define GLOSS_EDIT_BLOCK 0
+#define GLOSS_EDIT_AFTER 1
+#define GLOSS_EDIT_TOP   2
+int  gloss_edit(GlossDoc *d, uint32_t at, uint32_t id, const char *text,
+                uint64_t expect_version, GlossStr *changeset_json);
 /* Picks up seen marks other processes recorded (the pane, another window).
  * Returns blocks still unseen when anything changed, -1 when nothing did. */
 int64_t gloss_sync_seen(GlossDoc *d);

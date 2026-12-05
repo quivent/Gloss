@@ -196,3 +196,11 @@ See `docs/reviews/2026-12-04-verification.md`.
 - **Core fix:** the outline and titles now show headings as plain text (`heading_plain`).
 - **Checks:** browser checks 18/18 on a private bridge (`web/tests/run.sh`); gate green.
 - **Plugin:** now has an icon.
+
+**Editing (Jay's request; decision 0013).** Gloss now edits.
+- **Core:** one new checked write, `edit`, wired into JSON-RPC and the C ABI, with write tests and fuzzing.
+- **Gloss in Vision:** in-place block editing, add, delete, ⌘Z undo, "Start writing", and New… documents. A save is safe against agents writing at the same time.
+- **Bridge:** `/api/new` creates documents.
+- **No Swift in the Vision path (Jay):**
+  - The WebKit test runner is gone from Contour; `contour-slice` was rebuilt as `fa42186`, pure JavaScript.
+  - A started Gloss.app editor was reverted.
