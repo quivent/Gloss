@@ -413,7 +413,8 @@ No number in a README, a report or a release note may claim more than the latest
 
 ## 8. Security and privacy
 
-- No component opens a network socket other than the daemon's Unix socket (directory mode 0700, socket 0600, and every connection's peer checked with `getpeereid` against the daemon's own uid).
+- The daemon listens only on its Unix socket (directory mode 0700, socket 0600, and every connection's peer checked with `getpeereid` against the daemon's own uid).
+- `gloss web` (§11) is the only network socket: 127.0.0.1 only. It enforces a Host check, a per-launch `HttpOnly; SameSite=Strict` session cookie, Origin on POST, an allowlist of methods, images only from windows the client received, and a `'self'`-only CSP (decision 0012).
 - Raw HTML is shown as text. Only local images are loaded (§4.10). Remote images are never fetched. Links are opened only on a press, only for `https:`, `http:` and `file:`, and always through the system or editor, never inside Gloss.
 - Writes follow §4.6 only.
 - The plugin registers no `tool.call` guard and denies nothing. It only observes Write/Edit results for paths it has open.
@@ -455,6 +456,14 @@ Built in `mac/` (AppKit, Swift 6, SwiftPM, about 1.3 MB). The core is linked in-
 - **Not exercised:** Copy Block (it would overwrite the clipboard), and the `E_VERSION` race on a click (covered by the core and plugin tests).
 - **Bug the driver found, fixed:** after a task click, a reload recycled the focused row and focus fell back to the window, so keys stopped scrolling. Focus now returns to the table.
 - **Memory and speed:** see §7 B3, B4, B6, B11, B13, B14 and `docs/bench/2026-12-04-mac.md`. Before the fix for a row-view leak, a scroll of a 10 MB file reached 523 MB.
+
+## 11. Gloss for Vision
+
+A Contour app in the Vision browser (decision 0012).
+- **Interface (`web/`):** Contour agent runtime (pinned commit) plus `@fmvision/contour/slice`. It draws render ops with text nodes.
+- **Layout:** a sidebar with the folder's Markdown files (recently changed ones marked) and the outline (current section marked), and a bar with the folder path, an "N new" chip that jumps to the next change, find (the core's search, Return for the next match) and a menu: next change, mark all as read, copy link, Show in Finder, open in Gloss for Mac, open in editor, text size, close.
+- **Bridge:** `gloss web [--port 4563]`, a client of the daemon. Endpoints: `/api/rpc`, `/api/events` (Server-Sent Events), `/api/img`, `/api/files`, `/api/recent`, `/api/open`, `/api/reveal`, `/_vision/health`.
+- **Budgets V1–V8** (plan §5) are targets until measured.
 
 ## 10. Decisions (formerly open questions)
 

@@ -187,3 +187,12 @@ See `docs/reviews/2026-12-04-verification.md`.
 **Renamed to Gloss (Jay's request; decision 0011).** Repository moved to `~/Gloss`. The app, CLI, crates, C ABI, plugin, URL scheme and environment variables all changed name. The plugin was reinstalled as `gloss@gloss-local`, and the seen store was copied. The gate passes with no golden changes.
 
 **Copy actions now write to a private pasteboard in tests** (`GLOSS_PASTEBOARD`, CLAUDE.md). An earlier test today wrote to and cleared Jay's real clipboard; that will not happen again. The context-menu check now uses a real right-click and keyboard selection inside AppKit's menu loop.
+
+**Gloss for Vision (Jay's request; decision 0012).** Gloss now runs in Vision as a Contour app.
+- **`gloss web`:** a loopback bridge, run as a LaunchAgent on :4563.
+- **`slice`:** a new optional Contour extension for long documents.
+- **`web/`:** the interface. A Files and Outline sidebar, a "new" chip, find with stepping, and a menu.
+- **Vision:** catalogue entry, art, `launcher.css` rule and `APPS` entry. Vision's rebuild is left for Jay.
+- **Core fix:** the outline and titles now show headings as plain text (`heading_plain`).
+- **Checks:** browser checks 18/18 on a private bridge (`web/tests/run.sh`); gate green.
+- **Plugin:** now has an icon.

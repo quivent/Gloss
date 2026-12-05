@@ -2,6 +2,7 @@
 
 mod daemon;
 mod hub;
+mod web;
 
 use gloss_core::api::{self, WindowArgs};
 use gloss_core::doc::{Anchor, Doc, OpenOptions};
@@ -24,6 +25,7 @@ usage:
   gloss subscribe --client ID                 stream a client's notifications
   gloss serve --stdio                         JSON-RPC on stdin/stdout
   gloss daemon                                run the daemon in the foreground
+  gloss web [--port 4563] [--ui DIR]          serve Gloss for the Vision browser on 127.0.0.1
   gloss socket-path                           where this build's daemon listens
   gloss --version";
 
@@ -221,6 +223,14 @@ fn run(args: &[String]) -> Result<ExitCode, Box<dyn std::error::Error>> {
             daemon::run_stdio()?;
         }
         "daemon" => daemon::run_daemon()?,
+        "web" => {
+            let port = opt(rest, "--port").and_then(|p| p.parse().ok()).unwrap_or(4563u16);
+            let ui = opt(rest, "--ui")
+                .map(PathBuf::from)
+                .or_else(|| std::env::var_os("GLOSS_WEB_UI").map(PathBuf::from))
+                .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../web"));
+            web::run(port, ui)?;
+        }
         "socket-path" => println!("{}", daemon::socket_path().display()),
         _ => {
             eprintln!("{USAGE}");

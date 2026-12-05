@@ -785,6 +785,13 @@ impl Doc {
         scan::heading_text(self.block_bytes(b), b.flags & F_SETEXT != 0)
     }
 
+    /// The heading as a reader sees it: inline markup, escapes and entities
+    /// resolved (`` `gloss web` *now* `` → `gloss web now`). Slugs keep using
+    /// the source text, so existing anchors do not move.
+    pub fn heading_plain(&self, b: &Block) -> String {
+        scan::inline_plain(&self.heading_text(b))
+    }
+
     /// Headings up to `depth`, each with its section's task roll-up.
     pub fn outline(&self, depth: u8) -> Vec<Heading> {
         let mut out: Vec<Heading> = Vec::new();
@@ -799,7 +806,7 @@ impl Doc {
                         break;
                     }
                 }
-                all.push(Heading { id: b.id, index: i, level: b.level, text: self.heading_text(b), done: 0, total: 0 });
+                all.push(Heading { id: b.id, index: i, level: b.level, text: self.heading_plain(b), done: 0, total: 0 });
                 stack.push(all.len() - 1);
             } else if b.flags & F_HAS_TASKS != 0 {
                 let (d, t) = self.tasks_of(b);
@@ -843,7 +850,7 @@ impl Doc {
         if let Some((_, t)) = self.front_matter().into_iter().find(|(k, _)| k == "title") {
             return Some(t);
         }
-        self.blocks.iter().find(|b| b.kind() == Kind::Heading && b.level == 1).map(|b| self.heading_text(b))
+        self.blocks.iter().find(|b| b.kind() == Kind::Heading && b.level == 1).map(|b| self.heading_plain(b))
     }
 
     /// Hits as (block index, byte offset within the block). Case-insensitive

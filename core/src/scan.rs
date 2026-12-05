@@ -1089,6 +1089,22 @@ fn plain_paragraph(s: &[u8], l: Line, flags: u8) -> (Scanned, usize) {
 }
 
 /// The plain text of a heading block (ATX markers or setext underline removed).
+/// Inline Markdown as plain text: the text and code of the inline events,
+/// with soft and hard breaks as spaces and inline HTML left out.
+pub fn inline_plain(src: &str) -> String {
+    use pulldown_cmark::{Event, Options, Parser};
+    let mut out = String::with_capacity(src.len());
+    for ev in Parser::new_ext(src, Options::ENABLE_STRIKETHROUGH) {
+        match ev {
+            Event::Text(t) | Event::Code(t) => out.push_str(&t),
+            Event::SoftBreak | Event::HardBreak => out.push(' '),
+            _ => {}
+        }
+    }
+    let plain = out.trim();
+    if plain.is_empty() { src.trim().to_string() } else { plain.to_string() }
+}
+
 pub fn heading_text(block: &[u8], setext_flag: bool) -> String {
     let text = if setext_flag {
         let mut t = block;
@@ -1214,5 +1230,7 @@ mod tests {
         assert_eq!(heading_text(b"## Hello ##", false), "Hello");
         assert_eq!(heading_text(b"# C#", false), "C#");
         assert_eq!(heading_text(b"Two\nlines\n===", true), "Two lines");
+        assert_eq!(inline_plain("4.1 `gloss web`: the *bridge* &amp; [link](x.md) \\*not em\\*"), "4.1 gloss web: the bridge & link *not em*");
+        assert_eq!(inline_plain("C#"), "C#");
     }
 }

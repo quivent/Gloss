@@ -473,7 +473,7 @@ pub fn tasks(d: &Doc) -> Value {
     let mut heading = String::new();
     for b in d.blocks() {
         if b.kind() == Kind::Heading {
-            heading = d.heading_text(b);
+            heading = d.heading_plain(b);
             continue;
         }
         if b.flags & crate::scan::F_HAS_TASKS == 0 {

@@ -62,6 +62,7 @@ Status in v0.1 (2026-12-04): ✓ built and tested, ◐ partly, ✗ not yet. Each
 | F16 | Open at a position from outside (`gloss://`, `gloss open --anchor`, `/gloss app`) | ✓ | ✓ | ✓ |
 | F17 | Open a folder: its Markdown files, newest first | ✓ | n/a | n/a |
 | F18 | Several documents as tabs of one window, like Typora (⌥⌘O for a new window) | ✓ | n/a | n/a |
+| F19 | Gloss in the Vision browser: a Contour app with a files and outline sidebar, live updates and the same seen marks (decision 0012) | ✓ (Vision) | n/a | n/a |
 
 ## 4. Interaction flows
 
