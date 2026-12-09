@@ -18,10 +18,12 @@ pub const IDLE_EXIT: Duration = Duration::from_secs(600);
 pub fn socket_dir() -> PathBuf {
     let want = match std::env::var_os("GLOSS_SOCKET_DIR") {
         Some(d) => PathBuf::from(d),
-        None => {
-            let tmp = std::env::var_os("TMPDIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
-            tmp.join(format!("gloss-{}", uid()))
-        }
+        // Not $TMPDIR: macOS removes files there untouched for three days, and a daemon whose socket is gone holds
+        // its lock unreachably (2026-12-09). Application Support is never cleaned.
+        None => match std::env::var_os("HOME") {
+            Some(home) => PathBuf::from(home).join("Library/Application Support/Gloss"),
+            None => PathBuf::from(format!("/tmp/gloss-{}", uid())),
+        },
     };
     // A Unix socket path must fit sun_path (104 bytes on macOS). A long
     // folder would make bind fail; use a short, stable folder in /tmp instead.
@@ -88,18 +90,29 @@ pub fn run_daemon() -> io::Result<()> {
     let d = ensure_dir()?;
     let lock = fs::OpenOptions::new().create(true).write(true).truncate(false).open(d.join(format!("gloss-{}.lock", build_tag())))?;
     if lock.try_lock().is_err() {
-        return Ok(()); // another daemon is running
+        // Another daemon is running. One that cannot be reached (its socket gone) is said, not passed over in silence;
+        // it exits on its own next sweep, and the next client starts this one again.
+        if !socket_path().exists() {
+            eprintln!("gloss daemon: another daemon holds the lock but its socket {} is gone", socket_path().display());
+        }
+        return Ok(());
     }
     let sock = socket_path();
     let _ = fs::remove_file(&sock);
     let listener = UnixListener::bind(&sock)?;
     fs::set_permissions(&sock, fs::Permissions::from_mode(0o600))?;
+    let bound = fs::metadata(&sock).map(|m| std::os::unix::fs::MetadataExt::ino(&m)).ok();
     let hub = Hub::new();
     {
         let hub = hub.clone();
         thread::spawn(move || loop {
             thread::sleep(Duration::from_secs(5));
             hub.sweep();
+            // A daemon whose socket no longer leads to it cannot be reached: it exits, releasing the lock.
+            if fs::metadata(socket_path()).map(|m| std::os::unix::fs::MetadataExt::ino(&m)).ok() != bound {
+                eprintln!("gloss daemon: socket {} is gone; exiting so the next client starts a reachable daemon", socket_path().display());
+                std::process::exit(0);
+            }
             let idle = crate::hub::lock(&hub.last_activity).elapsed();
             if hub.attached() == 0 && crate::hub::lock(&hub.server).is_idle() && idle >= IDLE_EXIT {
                 let _ = fs::remove_file(socket_path());
