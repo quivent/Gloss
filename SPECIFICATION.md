@@ -468,7 +468,7 @@ Built in `mac/` (AppKit, Swift 6, SwiftPM, about 1.3 MB). The core is linked in-
 
 A Contour app in the Vision browser (decision 0012).
 - **Interface (`web/`):** Contour agent runtime (pinned commit) plus `@fmvision/contour/slice`. It draws render ops with text nodes.
-- **Layout:** a sidebar with the folder's Markdown files (recently changed ones marked) and the outline (current section marked), and a bar with the folder path, an "N new" chip that jumps to the next change, find (the core's search, Return for the next match) and a menu: next change, mark all as read, copy link, Show in Finder, open in Gloss for Mac, open in editor, text size, close.
+- **Layout:** a sidebar that shows the open document's outline as its index (current section marked; a document picked from the files tab keeps the files in view, decision 0016) and, one tab away, the folder's Markdown files (recently changed ones marked), and a bar with the folder path, an "N new" chip that jumps to the next change, find (the core's search, Return for the next match) and a menu: next change, mark all as read, copy link, Show in Finder, open in Gloss for Mac, open in editor, text size, close.
 - **Bridge:** `gloss web [--port 4563]`, a client of the daemon. Endpoints: `/api/rpc`, `/api/events` (Server-Sent Events), `/api/img`, `/api/files`, `/api/recent`, `/api/open`, `/api/reveal`, `/_vision/health`.
 - **Budgets V1–V8** (plan §5) are targets until measured.
 
