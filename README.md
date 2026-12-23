@@ -85,4 +85,4 @@ Read [METHODS.md](METHODS.md) first. Memory and latency budgets are tests, not a
 
 ## License
 
-All rights reserved (Jay's decision, 2026-12-04). There is no licence file, and the plugin is not for submission to the plugin directory.
+Licensed under the [MIT License](LICENSE).
